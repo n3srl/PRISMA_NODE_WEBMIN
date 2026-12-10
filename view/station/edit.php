@@ -247,6 +247,7 @@
                 </form>
             </div>
             <?php if (CoreLogic::GetPersonLogged() != null && CoreLogic::VerifyPermission() >= 1) { ?>
+                <?php include __DIR__ . '/astrometry.php'; ?>
                 <div class='col-md-12 col-sm-12 col-xs-12'>
                     <div class='x_panel'>
                         <div class='x_title no-padding-lr'>
@@ -336,6 +337,7 @@
 <?php include './view/template/foot.php'; ?>
 <?php if (CoreLogic::GetPersonLogged() != null && CoreLogic::VerifyPermission() >= 1) { ?>
     <script src='<?php echo $_SERVER['PATH_WEBROOT'] ?>/js/station.js<?= _VERSION_ ?>'></script>
+    <script src='<?php echo $_SERVER['PATH_WEBROOT'] ?>/js/stationAstrometry.js<?= _VERSION_ ?>'></script>
     <script src='<?php echo $_SERVER['PATH_WEBROOT'] ?>/js/freetureFinal.js<?= _VERSION_ ?>'></script>
 <?php } else { ?>
     <script src='<?php echo $_SERVER['PATH_WEBROOT'] ?>/js/stationReduced.js<?= _VERSION_ ?>'></script>

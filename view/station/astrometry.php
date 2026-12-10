@@ -1,0 +1,46 @@
+<div class="col-md-12 col-sm-12 col-xs-12">
+    <div class="x_panel">
+        <div class="x_title">
+            <h2><?= _('Calibrazione astrometrica mensile') ?></h2>
+            <div class="clearfix"></div>
+        </div>
+        <div class="x_content">
+            <p><?= _('Inserisci la soluzione mensile della camera. I dati vengono conservati nel file di configurazione Freeture. I campi con * sono obbligatori.') ?></p>
+            <form id="monthly-astrometry-form" class="form-horizontal file-upload">
+                <?php
+                $astrometryFields = array(
+                    'camera_code' => array('Codice camera *', 'text', 'ITLO06'),
+                    'month_start' => array('Mese della calibrazione *', 'month', '2026-11'),
+                    'model' => array('Modello *', 'text', 'proj_rotz_exp1_asym'),
+                    'star_count' => array('Numero di stelle', 'number', '11270'),
+                    'residual_az' => array('Residuo azimut (arcmin)', 'number', '25.81'),
+                    'residual_zd' => array('Residuo distanza zenitale (arcmin)', 'number', '42.56')
+                );
+                foreach ($astrometryFields as $key => $field) { ?>
+                    <div class="col-md-4 col-sm-6 col-xs-12 form-group">
+                        <label for="astrometry-<?= $key ?>"><?= _($field[0]) ?></label>
+                        <input id="astrometry-<?= $key ?>" name="<?= $key ?>" type="<?= $field[1] ?>"
+                               class="form-control input-disabled" placeholder="<?= $field[2] ?>" disabled
+                               <?= in_array($key, array('camera_code', 'month_start', 'model')) ? 'required' : '' ?>
+                               <?= $field[1] === 'text' ? 'maxlength="128"' : '' ?>
+                               <?= $field[1] === 'number' ? 'min="0" step="' . ($key === 'star_count' ? '1' : 'any') . '"' : '' ?>>
+                    </div>
+                <?php } ?>
+                <div class="clearfix"></div>
+                <h4><?= _('Coefficienti del modello') ?></h4>
+                <?php foreach (array('a0', 'xo', 'yo', 'xz', 'yz', 'v', 's', 'd', 'j', 'phi') as $key) { ?>
+                    <div class="col-md-3 col-sm-4 col-xs-6 form-group">
+                        <label for="astrometry-<?= $key ?>"><?= $key ?> *</label>
+                        <input id="astrometry-<?= $key ?>" name="<?= $key ?>" type="number" step="any"
+                               class="form-control input-disabled" required disabled>
+                    </div>
+                <?php } ?>
+                <div class="clearfix"></div>
+                <p id="monthly-astrometry-status" role="status" aria-live="polite"></p>
+                <button id="monthly-astrometry-edit" type="button" class="btn btn-success btn-blue-success" disabled><?= _('MODIFICA') ?></button>
+                <button id="monthly-astrometry-save" type="submit" class="btn btn-success" style="display:none"><?= _('SALVA CALIBRAZIONE') ?></button>
+                <button id="monthly-astrometry-undo" type="button" class="btn btn-warning" style="display:none"><?= _('ANNULLA') ?></button>
+            </form>
+        </div>
+    </div>
+</div>

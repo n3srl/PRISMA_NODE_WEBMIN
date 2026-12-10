@@ -20,6 +20,31 @@ $app->before(function (Request $request) {
     }
 });
 
+// Station calibration metadata, stored in the Freeture configuration file.
+$monthlyAstrometry = function (Request $request) {
+    try {
+        CoreLogic::VerifyPerson();
+        if (CoreLogic::VerifyPermission() < 1) {
+            return new Response(json_encode(CoreLogic::GenerateErrorResponse('Permessi insufficienti.')), 403);
+        }
+        if ($request->getMethod() === 'PUT') {
+            CoreLogic::CheckCSRF($request->get('token'));
+            $data = MonthlyAstrometryLogic::save(_FREETURE_, $request->get('data'));
+        } else {
+            $data = MonthlyAstrometryLogic::read(_FREETURE_);
+        }
+        return new Response(json_encode(CoreLogic::GenerateResponse(true, $data)), 200, array('Content-Type' => 'application/json', 'Cache-Control' => 'no-store'));
+    } catch (ApiException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->message)), 403);
+    } catch (InvalidArgumentException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->getMessage())), 400);
+    } catch (RuntimeException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->getMessage())), 500);
+    }
+};
+$app->GET('/freeturefinal/astrometry/monthly', $monthlyAstrometry);
+$app->PUT('/freeturefinal/astrometry/monthly', $monthlyAstrometry);
+
 /* * **********************************************************
 
   FREETUREFINAL
