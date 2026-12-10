@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 class OvpnApiLogic {
 
@@ -53,8 +54,8 @@ class OvpnApiLogic {
         }
         */
        
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         if ($session) {
 
@@ -77,8 +78,8 @@ class OvpnApiLogic {
     // Get vpn status 
     public static function getVpnStatus() {
         $i = 0;
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $text2 = "";
 
         if ($session) {
@@ -113,8 +114,8 @@ class OvpnApiLogic {
         
     // Get network status 
     public static function getNetworkStatus() {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $text2 = "";
 
         $supported_interfaces = ["enp1s0", "eno2"];

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../SshConnection.php';
 /**
 *
 * @author: N3 S.r.l.
@@ -11,7 +12,7 @@ class ManutenzioneLogic
     public static function rebootServer() {
         CoreLogic::VerifyPerson();
 
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_); // IP e porta del server Docker
+        $session = SshConnection::connect(); // IP e porta del server Docker
         $cmd_out = "";
         $command = "sudo reboot"; 
 		

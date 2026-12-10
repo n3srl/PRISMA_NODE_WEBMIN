@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 class PrometheusApiLogic {
     
@@ -45,8 +46,8 @@ class PrometheusApiLogic {
         }
         */
 
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         if ($session) {
 

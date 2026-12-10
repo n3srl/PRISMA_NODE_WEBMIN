@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 /**
  *
@@ -187,8 +188,8 @@ class DockerApiLogic {
     public static function sshContainerList() {
         $list = array();
         $i = 0;
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         if ($session) {
 
@@ -237,8 +238,8 @@ class DockerApiLogic {
     public static function sshContainerGet($id) {
         $list = array();
         $i = 0;
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         if ($session) {
 
@@ -286,8 +287,8 @@ class DockerApiLogic {
 
     //Access SSH container and get a single Container
     public static function sshContainerStart($ob) {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $result = false;
         if ($session) {
             //Authenticate with keypair generated using "ssh-keygen -m PEM -t rsa -f /path/to/key"
@@ -302,8 +303,8 @@ class DockerApiLogic {
 
     //Access SSH container and restart a single Container (stop + start)
     public static function sshContainerRestart($ob) {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $result = false;
         if ($session) {
             //Authenticate with keypair generated using "ssh-keygen -m PEM -t rsa -f /path/to/key"
@@ -329,8 +330,8 @@ class DockerApiLogic {
 
     //Access SSH container and get a single Container
     public static function sshContainerStop($ob) {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $result = false;
         if ($session) {
             //Authenticate with keypair generated using "ssh-keygen -m PEM -t rsa -f /path/to/key"
@@ -344,8 +345,8 @@ class DockerApiLogic {
     }
 
     public static function sshFreetureLog() {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         $cmd_out = "";
         $result = false;

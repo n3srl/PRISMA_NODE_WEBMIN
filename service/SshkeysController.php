@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../lib/core/v1/SshConnection.php';
 
 class SshkeysController extends Controller {
 
@@ -110,7 +111,7 @@ class SshkeysController extends Controller {
 
     public static function isSshContainerRunning(): bool {
         try {
-            $session = @ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+            $session = @SshConnection::connect();
             if (!$session) return false;
             @ssh2_fingerprint($session);
             if (!@ssh2_auth_pubkey_file($session, 'prisma', _DOCKER_SSH_PUB_, _DOCKER_SSH_PRI_, 'uu4KYDAk')) return false;

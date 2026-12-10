@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 /**
  *
@@ -450,7 +451,7 @@ class NetworkApiLogic {
     }
 
     private static function sshExec($cmd) {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+        $session = SshConnection::connect();
         if (!$session) {
             return '';
         }

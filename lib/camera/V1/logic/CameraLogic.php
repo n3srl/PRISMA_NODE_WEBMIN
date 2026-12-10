@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../core/v1/SshConnection.php';
 /**
 *
 * @author: N3 S.r.l.
@@ -1007,7 +1008,7 @@ class CameraLogic
     }
 
     private static function shellViaSsh($cmd) {
-        $session = @ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+        $session = @SshConnection::connect();
         if (!$session) return '';
         if (!@ssh2_auth_pubkey_file($session, "prisma", _DOCKER_SSH_PUB_, _DOCKER_SSH_PRI_, "uu4KYDAk")) {
             unset($session);
@@ -1338,7 +1339,7 @@ class CameraLogic
 
     // Esegue `arv-tool-0.8 [-a IP] values` via SSH e ritorna l'output grezzo.
     private static function runArvValuesRaw($ip = null) {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+        $session = SshConnection::connect();
         if (!$session) return '';
         $out = '';
         if (ssh2_auth_pubkey_file($session, "prisma", _DOCKER_SSH_PUB_, _DOCKER_SSH_PRI_, "uu4KYDAk")) {
@@ -1648,8 +1649,8 @@ class CameraLogic
 
     private static function ExecuteArvCommand($cmd = "") {
 
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $cmd_out = "";
         $host = "";
 
@@ -1682,8 +1683,8 @@ class CameraLogic
 
     private static function GetBounds() {
 
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $cmd_out = "";
         $host = "";
 
@@ -1731,8 +1732,8 @@ class CameraLogic
         }
 
         DockerApiLogic::sshContainerStop("freeture");
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $cmd_out = "";
         $host = "";
         $step = $_POST['step'];
@@ -1805,8 +1806,8 @@ class CameraLogic
 
         
 
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         if($session)
         {
@@ -1917,8 +1918,8 @@ class CameraLogic
 
         $calibration = $request->query->get('calibration');
 
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
         $cmd_out = "";
 
         $command = "rm /prismadata/orma-src/calibration/$calibration";

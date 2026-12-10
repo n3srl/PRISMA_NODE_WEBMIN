@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../SshConnection.php';
     
     class HomeLogic {
     //controllo connessione ad internet 
@@ -35,7 +36,7 @@
     // Inspect the freeture container on the docker host and return its
     // image string (e.g. "freeture:v15"), or null if SSH/docker fails.
     public static function getFreetureContainerImage() {
-        $session = @ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+        $session = @SshConnection::connect();
         if (!$session) {
             return null;
         }

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 /**
  *
@@ -915,7 +916,7 @@ class FreetureFinalApiLogic {
     // se era gia' fermo esegue solo stop (no-op) e NON lo riavvia, preservando lo
     // stato intenzionale impostato dall'operatore.
     public static function restartFreeture() {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+        $session = SshConnection::connect();
         if (!$session) {
             return false;
         }
@@ -949,8 +950,8 @@ class FreetureFinalApiLogic {
     }
 
     public static function cleanConfiguration() {
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
-        $print = ssh2_fingerprint($session);
+        $session = SshConnection::connect();
+        $print = $session ? ssh2_fingerprint($session) : false;
 
         if ($session) {
             //Authenticate with keypair generated using "ssh-keygen -m PEM -t rsa -f /path/to/key"

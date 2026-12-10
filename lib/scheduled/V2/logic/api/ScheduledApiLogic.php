@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 /**
  *
@@ -380,7 +381,7 @@ class ScheduledApiLogic {
             error_log("[SaveSchedule] ssh2 non disponibile: restart freeture saltato");
             return false;
         }
-        $session = ssh2_connect(_DOCKER_IP_, _DOCKER_PORT_);
+        $session = SshConnection::connect();
         if (!$session) {
             return false;
         }
