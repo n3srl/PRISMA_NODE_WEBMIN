@@ -80,7 +80,8 @@ $(function () {
         previewStarNames: '#enable-preview-star-names',
         previewDeepSkyNames: '#enable-preview-deep-sky-names',
         previewConstellations: '#enable-preview-constellations',
-        previewMeteorRadiants: '#enable-preview-meteor-radiants'
+        previewMeteorRadiants: '#enable-preview-meteor-radiants',
+        previewSolarSystem: '#enable-preview-solar-system'
     };
     if (!$(fields.previewCompass).length) return;
     var controls = $(Object.keys(fields).map(function (key) { return fields[key]; }).join(', '));

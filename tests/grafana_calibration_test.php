@@ -102,7 +102,47 @@ try {
     $solution['parameters']['a0'] = 0.123;
     MonthlyAstrometryLogic::save($path, $solution);
     verifyGrafana(MonthlyAstrometryLogic::read($path)['parameters']['a0'] === 0.123, 'Manual override remains available');
-    echo "PASS: station identity, latest query, import, rotation preservation, invalid responses, timeout, station changes and manual override\n";
+    file_put_contents($path, $original);
+    foreach (array('ITLO11_202510' => '2025-10-01', '/archive/ITLO11_20261212/' => '2026-12-12',
+        'ITLO11_20261200' => '2026-11-30') as $reference => $date) {
+        verifyGrafana(GrafanaCalibrationLogic::reference('ITLO11', $reference)['solution_date'] === $date, 'IDL folder date including day 00');
+    }
+    foreach (array('ITLO06_202510', 'ITLO11_202613', 'ITLO11_20260229', "ITLO11_202510' OR true") as $bad) {
+        try { GrafanaCalibrationLogic::queryReference('ITLO11', $bad); throw new LogicException('Invalid reference accepted'); }
+        catch (InvalidArgumentException $expected) {}
+    }
+    $exact = GrafanaCalibrationLogic::import($path, 'ITLO11', function ($payload) {
+        $sql = $payload['queries'][0]['rawSql'];
+        verifyGrafana(strpos($sql, "month_start = DATE '2025-10-01'") !== false && strpos($sql, 'LIMIT') === false, 'Exact reference query without latest/duplicate hiding');
+        return grafanaFixture(array('month_start' => '2025-10-01'));
+    }, '/archive/ITLO11_202510');
+    verifyGrafana($exact['solution_reference'] === 'ITLO11_202510' && MonthlyAstrometryLogic::read($path) === $exact, 'Reference provenance persisted');
+    $daily = GrafanaCalibrationLogic::import($path, 'ITLO11', function ($payload) {
+        verifyGrafana(strpos($payload['queries'][0]['rawSql'], "daily_astrometric_calibration WHERE camera_code = 'ITLO11' AND day_code = '20261200'") !== false, 'Day 00 is queried by day_code, not ambiguous observation date');
+        return grafanaFixture(array('month_start' => '2026-11-01'));
+    }, 'ITLO11_20261200');
+    verifyGrafana($daily['solution_date'] === '2026-11-30', 'Day 00 effective date');
+    $empty = array('results' => array('A' => array('status' => 200, 'frames' => array(array('schema' => array('fields' => array()), 'data' => array('values' => array()))))));
+    $calls = 0;
+    $fallback = GrafanaCalibrationLogic::import($path, 'ITLO11', function ($payload) use (&$calls, $empty) {
+        $calls++;
+        if ($calls === 1) return $empty;
+        verifyGrafana(strpos($payload['queries'][0]['rawSql'], 'ORDER BY month_start DESC LIMIT 1') !== false, 'Authorized fallback queries latest monthly');
+        return grafanaFixture();
+    }, 'ITLO11_202510');
+    verifyGrafana($calls === 2 && $fallback['fallback_from_reference'] === 'ITLO11_202510'
+        && !isset($fallback['solution_reference']) && $fallback === MonthlyAstrometryLogic::read($path), 'Fallback is clearly marked and never claims exact-reference provenance');
+    $before = file_get_contents($path);
+    foreach (array(array('results' => array('A' => array('status' => 500, 'error' => 'query failed'))),
+        grafanaFixture(array('month_start' => '2026-10-01')), grafanaFixture(array('parameters_json' => '{}'))) as $badResponse) {
+        $calls = 0;
+        try {
+            GrafanaCalibrationLogic::import($path, 'ITLO11', function () use (&$calls, $badResponse) { $calls++; return $badResponse; }, 'ITLO11_202510');
+            throw new LogicException('Bad exact-reference response accepted');
+        } catch (RuntimeException $expected) {}
+        verifyGrafana($calls === 1 && file_get_contents($path) === $before, 'No fallback/write on query error, wrong date or invalid coefficients');
+    }
+    echo "PASS: station identity, latest and exact monthly/daily references, day 00, explicit missing-reference fallback, guarded writes and manual override\n";
 } finally {
     unlink($path);
 }

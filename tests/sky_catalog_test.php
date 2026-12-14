@@ -47,14 +47,14 @@ skyAssert(count($arc) <= 3 && abs($arc[0][0] + 1) < 1e-8 && abs(end($arc)[0] - 1
 $solution = array('camera_code' => 'ITLO06', 'month_start' => '2026-11-01', 'fits_rotate' => 7,
     'model' => 'proj_rotz_exp1_asym', 'parameters' => array('a0' => M_PI / 2, 'xo' => 600, 'yo' => 600,
         'xz' => 600, 'yz' => 600, 'v' => .0027, 's' => 0, 'd' => 0, 'j' => 0, 'phi' => 0));
-$header = array('NAXIS1' => 1200, 'NAXIS2' => 1200, 'SITELAT' => 45, 'SITELONG' => 9,
+$header = array('NAXIS1' => 1200, 'NAXIS2' => 1200, 'SITELAT' => 45, 'SITELONG' => 9, 'SITEELEV' => 150,
     'DATE-OBS' => '2026-12-13T00:00:00Z');
 $time = FitsPreviewOverlay::observationTime($header, '');
 $drawing = new FitsPreviewOverlay($solution, 1200, 1200);
 $off = array_fill_keys(MediaOverlayLogic::keys(), false);
 skyAssert($drawing->svg($off, $header, $time) === '', 'All toggles off');
 $layers = array('previewStarNames' => 'stars', 'previewDeepSkyNames' => 'deep-sky',
-    'previewConstellations' => 'constellation-lines', 'previewMeteorRadiants' => 'meteor-radiants');
+    'previewConstellations' => 'constellation-lines', 'previewMeteorRadiants' => 'meteor-radiants', 'previewSolarSystem' => 'solar-system');
 foreach ($layers as $option => $layer) {
     $options = $off; $options[$option] = true;
     $svg = $drawing->svg($options, $header, $time);
@@ -71,6 +71,13 @@ foreach ($layers as $option => $layer) {
     skyAssert($dom->loadXML($svg, LIBXML_NONET), 'Valid self-contained SVG');
 }
 $all = array_fill_keys(MediaOverlayLogic::keys(), true);
+$selected = $off; $selected['previewCompass'] = true; $selected['previewMeteorRadiants'] = true;
+$selectedSvg = $drawing->svg($selected, $header, $time);
+skyAssert(strpos($selectedSvg, '>N</text>') !== false && strpos($selectedSvg, 'Geminidi (rad.)') !== false, 'Compass and meteor radiants render together');
+foreach (array('stars', 'deep-sky', 'constellation-lines', 'constellation-names', 'solar-system') as $disabledLayer) {
+    skyAssert(strpos($selectedSvg, 'data-layer="' . $disabledLayer . '"') === false, 'Disabled layer absent with compass + radiants: ' . $disabledLayer);
+}
+skyAssert(strpos($selectedSvg, 'RA 2h') === false && strpos($selectedSvg, 'Dec +15') === false, 'Grid stays disabled');
 $svg = $drawing->svg($all, $header, $time);
 $directory = getenv('SKY_OVERLAY_OUTPUT');
 if ($directory) file_put_contents($directory . '/sky-catalog-preview.svg', $svg);
@@ -92,6 +99,8 @@ try {
     $hash = hash_file('sha256', $config);
     $sourceSvg = FitsPreviewOverlay::forSource($header, $fits, $preferences, $config);
     skyAssert(strpos($sourceSvg, 'data-layer="stars"') !== false && strpos($sourceSvg, 'M42 Orione') !== false, 'Shared preview path loads saved toggles and catalog');
+    file_put_contents($preferences, json_encode($selected));
+    skyAssert(FitsPreviewOverlay::forSource($header, $fits, $preferences, $config) === $selectedSvg, 'Saved compass + radiants selection is applied immediately without other layers');
     skyAssert(FitsPreviewOverlay::forSource($header, 'ITMO01_20261213T000000_UT.fit', $preferences, $config) === '', 'No catalog from another station calibration');
     skyAssert(hash_file('sha256', $config) === $hash, 'Rendering never changes calibration');
     skyAssert(hash_file('sha256', $fits) === $fitsHash, 'Original FITS bytes never changed by annotations');

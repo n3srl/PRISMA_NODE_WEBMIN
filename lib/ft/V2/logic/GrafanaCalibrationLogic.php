@@ -95,6 +95,31 @@ class GrafanaCalibrationLogic {
         }
     }
 
+    /** A report's `solution = CAMERA_YYYYMM[DD]` identifies the requested archive entry. */
+    public static function reference($cameraCode, $reference) {
+        self::query($cameraCode); // Same strict station identifier validation.
+        if (!is_string($reference) || strlen($reference) > 1024) throw new InvalidArgumentException('Riferimento soluzione non valido.');
+        $folder = basename(rtrim(str_replace('\\', '/', trim($reference)), '/'));
+        if (!preg_match('/^' . preg_quote($cameraCode, '/') . '_([0-9]{6}(?:[0-9]{2})?)$/D', $folder, $matches)) {
+            throw new InvalidArgumentException('Usare il riferimento solution della detection, della stessa stazione: CAMERA_AAAAMM oppure CAMERA_AAAAMMGG.');
+        }
+        $token = $matches[1];
+        // IDL target_jd allows day 00, which belongs to the preceding calendar month.
+        return array('solution_reference' => $folder, 'solution_date' => MonthlyAstrometryLogic::referenceDate($cameraCode, $folder), 'token' => $token);
+    }
+
+    public static function queryReference($cameraCode, $reference) {
+        $selected = self::reference($cameraCode, $reference);
+        $payload = self::query($cameraCode);
+        $daily = strlen($selected['token']) === 8;
+        $payload['queries'][0]['rawSql'] = "SELECT camera_code, '" . substr($selected['solution_date'], 0, 7) . "-01' AS month_start, " .
+            'star_count, residual_az, residual_zd, model, parameters::text AS parameters_json ' .
+            'FROM public.' . ($daily ? 'daily_astrometric_calibration' : 'monthly_astrometric_calibration') .
+            " WHERE camera_code = '" . $cameraCode . "' AND " . ($daily ? "day_code = '" . $selected['token'] . "'" : "month_start = DATE '" . $selected['solution_date'] . "'");
+        // No LIMIT: ambiguous duplicate records must be rejected by solution().
+        return $payload;
+    }
+
     public static function solution($response, $cameraCode) {
         $result = isset($response['results']['A']) ? $response['results']['A'] : null;
         if (!is_array($result) || !empty($result['error']) || (isset($result['status']) && $result['status'] !== 200)) {
@@ -103,7 +128,7 @@ class GrafanaCalibrationLogic {
         $frames = isset($result['frames']) ? $result['frames'] : array();
         if (!is_array($frames)) throw new RuntimeException('Formato della risposta Grafana inatteso.');
         if (count($frames) === 0 || (count($frames) === 1 && empty($frames[0]['data']['values']))) {
-            throw new RuntimeException('Nessuna calibrazione mensile disponibile per ' . $cameraCode . '.');
+            throw new RuntimeException('Nessuna calibrazione disponibile per ' . $cameraCode . '.');
         }
         if (count($frames) !== 1 || !isset($frames[0]['schema']['fields'], $frames[0]['data']['values']) ||
                 !is_array($frames[0]['schema']['fields']) || !is_array($frames[0]['data']['values'])) {
@@ -131,14 +156,39 @@ class GrafanaCalibrationLogic {
     }
 
     /** $fetch is a test seam; the HTTP endpoint never accepts a URL or query. */
-    public static function import($path, $expectedCameraCode, $fetch = null) {
+    public static function import($path, $expectedCameraCode, $fetch = null, $reference = null) {
         $cameraCode = MonthlyAstrometryLogic::stationCode($path);
         if ($cameraCode !== $expectedCameraCode) throw new RuntimeException('Il codice stazione e cambiato. Confermare nuovamente l importazione.');
-        $response = $fetch === null ? self::fetch(self::query($cameraCode)) : call_user_func($fetch, self::query($cameraCode));
+        $selected = $reference === null ? null : self::reference($cameraCode, $reference);
+        $payload = $selected === null ? self::query($cameraCode) : self::queryReference($cameraCode, $reference);
+        $response = $fetch === null ? self::fetch($payload) : call_user_func($fetch, $payload);
+        $fallback = false;
+        if ($selected !== null && self::noRows($response)) {
+            // Explicitly authorized fallback only for absence, never for network/query/schema errors.
+            $payload = self::query($cameraCode);
+            $response = $fetch === null ? self::fetch($payload) : call_user_func($fetch, $payload);
+            $fallback = true;
+        }
         $solution = self::solution($response, $cameraCode);
+        if ($selected !== null && !$fallback) {
+            if ($solution['month_start'] !== substr($selected['solution_date'], 0, 7) . '-01') throw new RuntimeException('Grafana ha restituito una data diversa dal riferimento della detection.');
+            $solution['solution_reference'] = $selected['solution_reference'];
+            $solution['solution_date'] = $selected['solution_date'];
+        }
+        if ($fallback) $solution['fallback_from_reference'] = $selected['solution_reference'];
         $existing = MonthlyAstrometryLogic::read($path);
         // Rotation describes local FITS display geometry, not the remote solution.
         if ($existing !== null) $solution['fits_rotate'] = $existing['fits_rotate'];
         return MonthlyAstrometryLogic::save($path, $solution, $cameraCode);
+    }
+
+    private static function noRows($response) {
+        $result = $response['results']['A'] ?? null;
+        if (!is_array($result) || ($result['status'] ?? null) !== 200 || !empty($result['error'])) return false;
+        $frames = $result['frames'] ?? null;
+        if ($frames === array()) return true;
+        if (!is_array($frames) || count($frames) !== 1 || !isset($frames[0]['data']['values']) || !is_array($frames[0]['data']['values'])) return false;
+        foreach ($frames[0]['data']['values'] as $column) if ($column !== array()) return false;
+        return true;
     }
 }

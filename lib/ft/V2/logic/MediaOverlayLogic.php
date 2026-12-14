@@ -4,7 +4,7 @@
 class MediaOverlayLogic {
     public static function keys() {
         return array('previewCompass', 'previewEquatorialGrid', 'previewStarNames',
-            'previewDeepSkyNames', 'previewConstellations', 'previewMeteorRadiants');
+            'previewDeepSkyNames', 'previewConstellations', 'previewMeteorRadiants', 'previewSolarSystem');
     }
 
     private static function preferences(array $data) {

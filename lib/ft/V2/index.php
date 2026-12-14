@@ -58,7 +58,7 @@ $importGrafanaCalibration = function (Request $request) {
                     !isset($data['camera_code']) || !is_string($data['camera_code'])) {
                 return new Response(json_encode(CoreLogic::GenerateErrorResponse('Confermare la sovrascrittura della calibrazione.')), 400);
             }
-            $result = GrafanaCalibrationLogic::import(_FREETURE_, $data['camera_code']);
+            $result = GrafanaCalibrationLogic::import(_FREETURE_, $data['camera_code'], null, $data['solution_reference'] ?? null);
         } else {
             $result = array('camera_code' => MonthlyAstrometryLogic::stationCode(_FREETURE_));
         }

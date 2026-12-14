@@ -100,6 +100,16 @@ const click = key => nodes['#monthly-astrometry-' + key].handlers.click();
     await settle();
     const manual = calls.find(call => call.type === 'PUT');
     assert.equal(JSON.parse(manual.data).data.parameters.a0, '123', 'Manual override still saves');
+    calls.length = 0;
+    jquery('#astrometry-solution-reference').val('/archive/ITLO11_202510/');
+    nodes['#detection-astrometry-import'].handlers.click();
+    await settle();
+    const detectionPost = calls.find(call => call.type === 'POST');
+    assert.deepEqual(JSON.parse(detectionPost.data), {token: 'test-token', data: {
+        confirmed: true, camera_code: 'ITLO11', solution_reference: '/archive/ITLO11_202510/'
+    }}, 'Exact detection reference with station identity from server');
+    assert.match(confirmMessage, /Se assente/);
+    assert.equal(nodes['#detection-astrometry-import'].disabled, false, 'Detection import control restored');
     assert.ok(!JSON.stringify(calls).includes('prisma:prisma'), 'Browser receives no Grafana credentials');
-    console.log('PASS: confirmation, cancellation, station identity, import, CSRF/network errors, input preservation and manual override');
+    console.log('PASS: monthly/detection import confirmation, explicit fallback, station identity, CSRF/network errors and manual override');
 })().catch(error => { console.error(error); process.exitCode = 1; });

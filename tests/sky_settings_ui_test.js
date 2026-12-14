@@ -1,8 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const ids = ['compass', 'equatorial-grid', 'star-names', 'deep-sky-names', 'constellations', 'meteor-radiants'];
-const keys = ['previewCompass', 'previewEquatorialGrid', 'previewStarNames', 'previewDeepSkyNames', 'previewConstellations', 'previewMeteorRadiants'];
+const ids = ['compass', 'equatorial-grid', 'star-names', 'deep-sky-names', 'constellations', 'meteor-radiants', 'solar-system'];
+const keys = ['previewCompass', 'previewEquatorialGrid', 'previewStarNames', 'previewDeepSkyNames', 'previewConstellations', 'previewMeteorRadiants', 'previewSolarSystem'];
 const nodes = {};
 const calls = [];
 let fail = false;
@@ -56,5 +56,5 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
     await settle();
     assert.equal(nodes['#enable-preview-star-names'].checked, true, 'Failed save restores persisted state');
     assert.equal(nodes['#preview-overlays-status'].text, 'write denied');
-    console.log('PASS: six independent controls, CSRF payload, pending state and failed-save recovery');
+    console.log('PASS: seven independent controls, CSRF payload, pending state and failed-save recovery');
 })().catch(error => { console.error(error); process.exitCode = 1; });

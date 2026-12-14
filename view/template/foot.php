@@ -60,8 +60,8 @@
 <script src="/ext_lib_fe/raphael/raphael.min.js<?= _VERSION_ ?>"></script>
 
 <!-- Select2 -->
-<script src="/ext_lib_fe/select2/dist/js/i18n/it.js<?= _VERSION_ ?>"></script>
 <script src="/ext_lib_fe/select2/dist/js/select2.full.min.js<?= _VERSION_ ?>"></script>
+<script src="/ext_lib_fe/select2/dist/js/i18n/it.js<?= _VERSION_ ?>"></script>
 
 <script src="/ext_lib_fe/BlockUI/jquery.blockUI.js<?= _VERSION_ ?>"></script>
 <script src="/ext_lib_fe/jquery.inputmask/dist/min/jquery.inputmask.bundle.min.js<?= _VERSION_ ?>"></script>

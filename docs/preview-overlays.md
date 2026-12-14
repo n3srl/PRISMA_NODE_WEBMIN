@@ -3,7 +3,8 @@
 Le preferenze di `info-media/info_media.json` controllano separatamente gli overlay:
 `previewCompass` (rosa), `previewEquatorialGrid` (griglia RA/Dec), `previewStarNames`
 (stelle), `previewDeepSkyNames` (galassie/nebulose/ammassi), `previewConstellations`
-(figure e nomi) e `previewMeteorRadiants` (radianti degli sciami).
+(figure e nomi), `previewMeteorRadiants` (radianti degli sciami) e
+`previewSolarSystem` (Sole, Luna e pianeti).
 Chiavi assenti significano overlay disabilitati. Capture, Stack e Detection
 le rileggono a ogni anteprima; le acquisizioni Scheduled e i video restano invariati.
 Le preferenze sono lette e salvate con lock sul file, conservando gli altri campi.
@@ -114,12 +115,84 @@ zenitale o aberrazione diurna. Non predice il tasso meteorico dell'anno corrente
 
 ## Test e diagnostica
 
+### Sole, Luna e pianeti offline
+
+L'interruttore separato `previewSolarSystem`, disabilitato se assente, mostra i
+centri topocentrici previsti di Sole, Luna, Mercurio, Venere, Marte, Giove,
+Saturno, Urano e Nettuno. Le etichette arancioni sono posizioni calcolate, non
+identificazioni di sorgenti misurate. Oggetti sotto l'orizzonte o fuori campo
+sono omessi; i nomi rispettano le collisioni degli altri overlay.
+
+Il codice e i coefficienti VSOP87/Meeus sono locali in
+`vendor/astronomy-bundle`, con licenza MIT e revisione fissata nel README.
+Il calcolo usa data UTC e meta esposizione del FITS, latitudine/longitudine
+`SITELAT`/`SITELONG` e quota `SITEELEV` in metri. Senza questi metadati il livello
+e omesso; non si inventano posizione, quota o data corrente. Intervallo
+supportato: 1900-2100. UTC approssima UT1; Delta-T e stimato per le effemeridi TT.
+Le coordinate apparenti includono nutazione e parallasse dell'osservatore
+WGS84, particolarmente importante per la Luna; non si applica rifrazione.
+Griglia e cataloghi fissi mantengono le proprie convenzioni descritte sopra.
+
+`tests/solar_system_test.php` confronta tutti i corpi con valori indipendenti
+di Astronomy Engine a quattro epoche/posizioni, con tolleranza 0.05 gradi,
+e verifica Sole/Luna di giorno, esclusione dei corpi sotto l'orizzonte,
+metadati mancanti e indipendenza dell'interruttore. L'hash della sorgente FITS
+e controllato anche nella suite dei cataloghi, con tutti gli overlay attivi.
+Il nuovo livello passa sempre dalla stessa composizione PNG/SVG temporanea:
+nessuna apertura in scrittura, rotazione o modifica dei FITS originali.
+
+### Soluzione usata dalla pipeline IDL
+
+Verifica dei sorgenti locali `D:/RepositoryGITLAB/prisma-idl`:
+
+- `functions/configuration/config_path_filename.pro` indica il file globale
+  `/astrometry/workspace/settings/configuration.ini`;
+- `get_config.pro` legge fra gli altri `dir_configurations` e `dir_solutions`;
+- `get_par.pro` e `camera_par.pro` selezionano il `.ini` della camera valido per
+  la data dell'evento, contenente geometria FITS, rotazione e impostazioni;
+- `event/detection_astrometry.pro:668` chiama invece
+  `get_solution(par, julian_date[0])` per i coefficienti effettivamente applicati;
+- `get_solution.pro` cerca cartelle `CAMERA_AAAAMM` e `CAMERA_AAAAMMGG` in
+  `dir_solutions/CAMERA`, ordina le date e usa l'ultima non successiva al target
+  secondo `target_jd` e `value_locate`. Se il target precede tutte le soluzioni,
+  IDL sceglie la prima. Non equivale necessariamente al mese dell'immagine;
+- `detection_astrometry.pro:789` registra `solution = CARTELLA` nel report.
+
+La sezione Stazione permette di incollare il valore dopo `solution =` e
+importare quella camera/data tramite Grafana. Riferimenti a sei cifre interrogano
+`monthly_astrometric_calibration.month_start`; quelli a otto interrogano
+`daily_astrometric_calibration.day_code`. Il giorno 00 resta distinto dal giorno
+di calendario, evitando ambiguita di `observed_on`. Righe multiple, camera/data
+errate e coefficienti incompleti vengono rifiutati.
+
+Come richiesto, solo se la query del riferimento non restituisce righe si usa
+l'ultima mensile disponibile della stessa camera. Il ripiego e mostrato a video
+e conservato come `fallback_from_reference` nel commento JSON Freeture. Errori
+di rete/autenticazione/query non attivano il ripiego e non cambiano la config.
+Il riferimento preciso e conservato come `solution_reference`/`solution_date`
+quando presente; una modifica manuale dal form rimuove questa provenienza.
+Il pulsante dell'ultima mensile resta separato ed esplicitamente nominato.
+
+Limite verificato: `camera.configurations` e `camera.solutions` nel datasource
+contengono riferimenti a file, non il testo del `.ini` o del file soluzione.
+Per ITLO06, alla verifica del 14 dicembre 2026, i riferimenti alle soluzioni
+arrivavano a ottobre 2025, mentre le righe mensili arrivavano a novembre 2026.
+Per questo non si presenta il catalogo dei percorsi come prova della configurazione
+in uso: il report della detection e il riferimento effettivo, e i coefficienti
+importati sono quelli indicizzati per quella data nel database (non un confronto
+byte per byte col file IDL). Rotazione e geometria non sono importabili da quei
+soli percorsi e rimangono configurabili a mano. La calibrazione salvata e unica
+per la stazione; non viene cambiata automaticamente per ogni FITS storico.
+
 Con PHP 7.4, fitspng 1.4 e ImageMagick installati:
 
 ```sh
 php tests/media_overlay_settings_test.php
 php tests/monthly_astrometry_test.php
 php tests/sky_catalog_test.php
+php tests/solar_system_test.php
+php tests/grafana_calibration_test.php
+node tests/station_astrometry_import_test.js
 node tests/sky_settings_ui_test.js
 php tests/fits_overlay_test.php
 FITS_OVERLAY_TEST_API=1 php tests/fits_overlay_test.php

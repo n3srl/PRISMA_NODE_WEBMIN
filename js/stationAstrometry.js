@@ -27,6 +27,9 @@ $(function () {
         coefficients.forEach(function (key) {
             $('#astrometry-' + key).val(data && data.parameters ? data.parameters[key] : '');
         });
+        $('#astrometry-imported-reference').text(data && data.solution_reference
+            ? _('Riferimento importato: ') + data.solution_reference + ' (' + data.solution_date + ')'
+            : data && data.fallback_from_reference ? _('Riferimento non disponibile: ') + data.fallback_from_reference + _('. Usata ultima mensile disponibile: ') + data.month_start.slice(0, 7) : '').toggleClass('text-warning', !!(data && data.fallback_from_reference));
     }
 
     function failed(xhr) {
@@ -58,9 +61,10 @@ $(function () {
         status(_('Modifiche annullate.'));
     });
 
-    $('#monthly-astrometry-import').on('click', function () {
+    function importCalibration(reference) {
         var inputsWereDisabled = form.find('input').first().prop('disabled');
         form.find('button, input').prop('disabled', true);
+        $('#detection-astrometry-import').prop('disabled', true);
         status(_('Lettura del codice stazione da Freeture...'));
         var imported = false;
         $.ajax({url: '/lib/ft/V2/freeturefinal/astrometry/grafana', dataType: 'json'}).then(function (response) {
@@ -69,16 +73,21 @@ $(function () {
                 return null;
             }
             var cameraCode = response.data.camera_code;
-            if (!window.confirm(_('Importare da Grafana l ultima calibrazione mensile per la stazione ') + cameraCode +
+            var selection = reference ? _('Importare da Grafana la soluzione indicata nel report della detection: ') + reference + ' (' + cameraCode + ')'
+                : _('Importare da Grafana l ultima calibrazione mensile per la stazione ') + cameraCode;
+            if (reference) selection += _('. Se assente, verra usata l ultima mensile disponibile per questa stazione.');
+            if (!window.confirm(selection +
                     '?\n\n' + _('I valori della calibrazione salvata e le modifiche manuali non salvate saranno sovrascritti. La nuova calibrazione verra salvata subito nel file di configurazione Freeture. La rotazione FITS gia salvata viene mantenuta.'))) {
                 status(_('Importazione annullata.'));
                 return null;
             }
             status(_('Recupero e salvataggio della calibrazione da Grafana...'));
             return $.ajax({url: '/lib/core/v1/csfr', dataType: 'json'}).then(function (csrf) {
+                var request = {confirmed: true, camera_code: cameraCode};
+                if (reference) request.solution_reference = reference;
                 return $.ajax({url: '/lib/ft/V2/freeturefinal/astrometry/grafana', type: 'POST',
                     contentType: 'application/json', dataType: 'json', timeout: 35000,
-                    data: JSON.stringify({token: csrf.data.token, data: {confirmed: true, camera_code: cameraCode}})});
+                    data: JSON.stringify({token: csrf.data.token, data: request})});
             });
         }).done(function (response) {
             if (!response) return;
@@ -93,8 +102,15 @@ $(function () {
             else failed(error);
         }).always(function () {
             form.find('button').prop('disabled', false);
+            $('#detection-astrometry-import').prop('disabled', false);
             if (!imported) form.find('input').prop('disabled', inputsWereDisabled);
         });
+    }
+    $('#monthly-astrometry-import').on('click', function () { importCalibration(null); });
+    $('#detection-astrometry-import').on('click', function () {
+        var reference = ($('#astrometry-solution-reference').val() || '').trim();
+        if (!reference) { status(_('Incollare il valore della riga solution = del report IDL della detection.'), true); return; }
+        importCalibration(reference);
     });
 
     form.on('submit', function (event) {

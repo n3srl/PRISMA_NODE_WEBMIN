@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/AstrometricProjection.php';
 require_once __DIR__ . '/SkyCatalog.php';
+require_once __DIR__ . '/SolarSystem.php';
 require_once __DIR__ . '/../lib/ft/V2/logic/MediaOverlayLogic.php';
 require_once __DIR__ . '/../lib/ft/V2/logic/MonthlyAstrometryLogic.php';
 
@@ -51,7 +52,7 @@ class FitsPreviewOverlay {
                 throw new InvalidArgumentException('FITS di una camera diversa');
             }
             $time = self::observationTime($header, $source);
-            $validFrom = new DateTimeImmutable($calibration['month_start'], new DateTimeZone('UTC'));
+            $validFrom = new DateTimeImmutable($calibration['solution_date'] ?? $calibration['month_start'], new DateTimeZone('UTC'));
             if ($time !== null && $time < $validFrom->getTimestamp()) {
                 throw new InvalidArgumentException('Calibrazione successiva al FITS');
             }
@@ -73,7 +74,7 @@ class FitsPreviewOverlay {
         $this->elements = array();
         $catalogsEnabled = !empty($preferences['previewStarNames']) || !empty($preferences['previewDeepSkyNames'])
             || !empty($preferences['previewConstellations']) || !empty($preferences['previewMeteorRadiants']);
-        if (!empty($preferences['previewEquatorialGrid']) || $catalogsEnabled) {
+        if (!empty($preferences['previewEquatorialGrid']) || $catalogsEnabled || !empty($preferences['previewSolarSystem'])) {
             $lat = self::number($header['SITELAT'] ?? null);
             $lon = self::number($header['SITELONG'] ?? null);
             $timesys = self::text($header['TIMESYS'] ?? 'UTC');
@@ -82,6 +83,20 @@ class FitsPreviewOverlay {
             } else {
                 $latitude = deg2rad($lat);
                 $sidereal = AstrometricProjection::siderealTime($time, $lon);
+                // Reserve these nine labels before the denser fixed catalogues.
+                if (!empty($preferences['previewSolarSystem'])) {
+                    $height = self::number($header['SITEELEV'] ?? null);
+                    if ($height !== null) {
+                        try {
+                            $this->group('solar-system', function () use ($time, $lat, $lon, $height) {
+                                foreach (SolarSystem::positions($time, $lat, $lon, $height) as $body) {
+                                    $point = $this->point($body['azimuth'], $body['altitude']);
+                                    if ($point !== null) $this->objectLabel($point, $body['name'], '#ffbd80', 'solar-system');
+                                }
+                            });
+                        } catch (InvalidArgumentException $error) { error_log('FITS solar system omitted: ' . $error->getMessage()); }
+                    } else error_log('FITS solar system omitted: SITEELEV required for observer parallax');
+                }
                 if ($catalogsEnabled) $this->catalogs($preferences, $latitude, $sidereal, $time);
                 $objects = $this->elements;
                 $this->elements = array();

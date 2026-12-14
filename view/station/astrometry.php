@@ -1,7 +1,7 @@
 <div class="col-md-12 col-sm-12 col-xs-12">
     <div class="x_panel">
         <div class="x_title">
-            <h2><?= _('Calibrazione astrometrica mensile') ?></h2>
+            <h2><?= _('Calibrazione astrometrica') ?></h2>
             <div class="clearfix"></div>
         </div>
         <div class="x_content">
@@ -40,11 +40,19 @@
                 <?php } ?>
                 <div class="clearfix"></div>
                 <p id="monthly-astrometry-status" role="status" aria-live="polite"></p>
-                <button id="monthly-astrometry-import" type="button" class="btn btn-info"><?= _('IMPORTA DA GRAFANA') ?></button>
+                <p id="astrometry-imported-reference" class="help-block"></p>
+                <button id="monthly-astrometry-import" type="button" class="btn btn-info"><?= _('IMPORTA ULTIMA MENSILE') ?></button>
                 <button id="monthly-astrometry-edit" type="button" class="btn btn-success btn-blue-success" disabled><?= _('MODIFICA') ?></button>
                 <button id="monthly-astrometry-save" type="submit" class="btn btn-success" style="display:none"><?= _('SALVA CALIBRAZIONE') ?></button>
                 <button id="monthly-astrometry-undo" type="button" class="btn btn-warning" style="display:none"><?= _('ANNULLA') ?></button>
             </form>
+            <hr>
+            <h4><?= _('Soluzione usata per una detection') ?></h4>
+            <p><?= _('La pipeline IDL sceglie la soluzione da dir_solutions in base alla data della detection e registra il riferimento nella riga solution = del report elaborato. L ultima mensile non coincide necessariamente con quella usata. Incolla qui il valore dopo il segno = per importare i coefficienti della stessa camera e data da Grafana. Se la soluzione manca, viene importata l ultima mensile disponibile con un messaggio esplicito.') ?></p>
+            <label for="astrometry-solution-reference"><?= _('Riferimento solution del report IDL') ?></label>
+            <input id="astrometry-solution-reference" type="text" maxlength="1024" class="form-control" placeholder="ITLO06_202510">
+            <button id="detection-astrometry-import" type="button" class="btn btn-info"><?= _('IMPORTA SOLUZIONE DETECTION') ?></button>
+            <p class="help-block"><?= _('Grafana fornisce i coefficienti indicizzati per data, non il contenuto del file .ini della pipeline. La rotazione FITS va verificata nella configurazione PASCAL/IDL. La soluzione salvata viene usata per tutti gli overlay di questa stazione; non viene cambiata automaticamente per ogni FITS. Una modifica manuale rimuove il riferimento importato.') ?></p>
         </div>
     </div>
 </div>

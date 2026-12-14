@@ -1,0 +1,217 @@
+{
+  "source": "Astronomy Engine JS, Equator ofdate/aberration true + Horizon without refraction; generated offline",
+  "cases": [
+    {
+      "date": "2000-01-01T12:00:00Z",
+      "lat": 45,
+      "lon": 9,
+      "height": 150,
+      "bodies": [
+        {
+          "id": "Sun",
+          "azimuth": 188.09244668675422,
+          "altitude": 21.5566920794615
+        },
+        {
+          "id": "Moon",
+          "azimuth": 245.8699201878244,
+          "altitude": 7.005399924568692
+        },
+        {
+          "id": "Mercury",
+          "azimuth": 196.6991099619077,
+          "altitude": 18.78980036538374
+        },
+        {
+          "id": "Venus",
+          "azimuth": 227.62057592846878,
+          "altitude": 12.195022852279521
+        },
+        {
+          "id": "Mars",
+          "azimuth": 136.77195884535845,
+          "altitude": 20.967709305728675
+        },
+        {
+          "id": "Jupiter",
+          "azimuth": 80.8114947614893,
+          "altitude": 2.9754067870633207
+        },
+        {
+          "id": "Saturn",
+          "azimuth": 67.44052302053818,
+          "altitude": -4.228915263805561
+        },
+        {
+          "id": "Uranus",
+          "azimuth": 150.8087499849866,
+          "altitude": 22.948080434922787
+        },
+        {
+          "id": "Neptune",
+          "azimuth": 163.44778865427855,
+          "altitude": 24.158870081100304
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14T00:00:00Z",
+      "lat": 45,
+      "lon": 9,
+      "height": 150,
+      "bodies": [
+        {
+          "id": "Sun",
+          "azimuth": 24.69721682789044,
+          "altitude": -66.60499964991479
+        },
+        {
+          "id": "Moon",
+          "azimuth": 290.5907535366397,
+          "altitude": -42.541132460079126
+        },
+        {
+          "id": "Mercury",
+          "azimuth": 44.800340380097055,
+          "altitude": -61.18121810378668
+        },
+        {
+          "id": "Venus",
+          "azimuth": 72.99096610941085,
+          "altitude": -31.676730055258147
+        },
+        {
+          "id": "Mars",
+          "azimuth": 97.77711396878878,
+          "altitude": 24.25575553075548
+        },
+        {
+          "id": "Jupiter",
+          "azimuth": 103.86693473359679,
+          "altitude": 31.9318295709205
+        },
+        {
+          "id": "Saturn",
+          "azimuth": 265.90084420001966,
+          "altitude": 5.247585925891443
+        },
+        {
+          "id": "Uranus",
+          "azimuth": 236.2549038855668,
+          "altitude": 54.84025615217774
+        },
+        {
+          "id": "Neptune",
+          "azimuth": 269.3057069801234,
+          "altitude": -0.19675770086408306
+        }
+      ]
+    },
+    {
+      "date": "2050-06-01T18:00:00Z",
+      "lat": -33.9,
+      "lon": 151.2,
+      "height": 150,
+      "bodies": [
+        {
+          "id": "Sun",
+          "azimuth": 85.23004458829733,
+          "altitude": -35.07668214762526
+        },
+        {
+          "id": "Moon",
+          "azimuth": 249.91421993388116,
+          "altitude": -7.9889019993490535
+        },
+        {
+          "id": "Mercury",
+          "azimuth": 80.8674750301585,
+          "altitude": -16.009504188818283
+        },
+        {
+          "id": "Venus",
+          "azimuth": 111.13800382448989,
+          "altitude": -68.64368840475115
+        },
+        {
+          "id": "Mars",
+          "azimuth": 27.412944644866272,
+          "altitude": 73.10880567346709
+        },
+        {
+          "id": "Jupiter",
+          "azimuth": 151.72892772498741,
+          "altitude": -74.86662338737528
+        },
+        {
+          "id": "Saturn",
+          "azimuth": 358.89681395310816,
+          "altitude": 74.59524909310457
+        },
+        {
+          "id": "Uranus",
+          "azimuth": 238.60760342672995,
+          "altitude": -46.28147073578481
+        },
+        {
+          "id": "Neptune",
+          "azimuth": 81.77469282248059,
+          "altitude": -20.257377125405895
+        }
+      ]
+    },
+    {
+      "date": "2026-08-12T18:00:00Z",
+      "lat": 65,
+      "lon": -20,
+      "height": 2400,
+      "bodies": [
+        {
+          "id": "Sun",
+          "azimuth": 256.8994406641234,
+          "altitude": 22.307021439864428
+        },
+        {
+          "id": "Moon",
+          "azimuth": 256.77851508012566,
+          "altitude": 22.284591426448827
+        },
+        {
+          "id": "Mercury",
+          "azimuth": 272.7944739694243,
+          "altitude": 20.382654492591556
+        },
+        {
+          "id": "Venus",
+          "azimuth": 207.80801673253129,
+          "altitude": 18.951862087797082
+        },
+        {
+          "id": "Mars",
+          "azimuth": 306.5705129477331,
+          "altitude": 9.757190786026044
+        },
+        {
+          "id": "Jupiter",
+          "azimuth": 268.14615329410503,
+          "altitude": 21.172127780966548
+        },
+        {
+          "id": "Saturn",
+          "azimuth": 18.001323851374302,
+          "altitude": -20.547653734412194
+        },
+        {
+          "id": "Uranus",
+          "azimuth": 330.131371401848,
+          "altitude": -0.470012517814439
+        },
+        {
+          "id": "Neptune",
+          "azimuth": 29.164505619272642,
+          "altitude": -21.809781750272606
+        }
+      ]
+    }
+  ]
+}

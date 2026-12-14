@@ -58,7 +58,32 @@ class MonthlyAstrometryLogic {
             throw new InvalidArgumentException('Rotazione FITS IDL non valida (0-7).');
         }
         $result['fits_rotate'] = (int) $rotation;
+        if (isset($data['fallback_from_reference'])) {
+            self::referenceDate($result['camera_code'], $data['fallback_from_reference']);
+            $result['fallback_from_reference'] = $data['fallback_from_reference'];
+        }
+        if (isset($data['solution_reference']) || isset($data['solution_date'])) {
+            $reference = $data['solution_reference'] ?? '';
+            $date = $data['solution_date'] ?? '';
+            if ($date !== self::referenceDate($result['camera_code'], $reference)
+                || substr($date, 0, 7) !== substr($result['month_start'], 0, 7) || isset($data['fallback_from_reference'])) {
+                throw new InvalidArgumentException('Riferimento della soluzione importata non valido.');
+            }
+            $result['solution_reference'] = $reference;
+            $result['solution_date'] = $date;
+        }
         return $result;
+    }
+
+    public static function referenceDate($cameraCode, $reference) {
+        if (!is_string($reference) || !preg_match('/^' . preg_quote($cameraCode, '/') . '_([0-9]{6}(?:[0-9]{2})?)$/D', $reference, $match)) {
+            throw new InvalidArgumentException('Riferimento soluzione non valido per questa stazione.');
+        }
+        $year = (int) substr($match[1], 0, 4); $month = (int) substr($match[1], 4, 2);
+        $day = strlen($match[1]) === 8 ? (int) substr($match[1], 6, 2) : 1;
+        if ($year < 1900 || $year > 2199 || !checkdate($month, max(1, $day), $year)) throw new InvalidArgumentException('Data soluzione non valida.');
+        $date = new DateTimeImmutable(sprintf('%04d-%02d-%02d', $year, $month, max(1, $day)), new DateTimeZone('UTC'));
+        return ($day === 0 ? $date->modify('-1 day') : $date)->format('Y-m-d');
     }
 
     public static function read($path) {

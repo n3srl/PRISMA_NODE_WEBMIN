@@ -54,6 +54,7 @@
                             </div>
                             <div class='col-md-12 col-sm-12 col-xs-12'>
                                 <?php foreach (array(
+                                    'solar-system' => 'Sole, Luna e pianeti sulle anteprime',
                                     'star-names' => 'Nomi delle stelle luminose sulle anteprime',
                                     'deep-sky-names' => 'Nomi di galassie, nebulose e ammassi sulle anteprime',
                                     'constellations' => 'Linee e nomi delle costellazioni sulle anteprime',
