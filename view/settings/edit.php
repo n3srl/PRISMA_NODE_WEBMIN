@@ -53,8 +53,25 @@
                                 </div>
                             </div>
                             <div class='col-md-12 col-sm-12 col-xs-12'>
+                                <?php foreach (array(
+                                    'star-names' => 'Nomi delle stelle luminose sulle anteprime',
+                                    'deep-sky-names' => 'Nomi di galassie, nebulose e ammassi sulle anteprime',
+                                    'constellations' => 'Linee e nomi delle costellazioni sulle anteprime',
+                                    'meteor-radiants' => 'Radianti geocentrici previsti degli sciami attivi sulle anteprime'
+                                ) as $key => $label) { ?>
+                                    <div class='col-md-8'>
+                                        <label for='enable-preview-<?= $key ?>' style='font-size:14px;'><?= _($label) ?></label>
+                                    </div>
+                                    <div class='col-md-4'>
+                                        <label class='switch pull-right' style='vertical-align: middle;'>
+                                            <input type='checkbox' id='enable-preview-<?= $key ?>' disabled>
+                                            <span class='slider round'></span>
+                                        </label>
+                                    </div>
+                                    <div class='clearfix'></div>
+                                <?php } ?>
                                 <p id='preview-overlays-status' role='status' aria-live='polite'></p>
-                                <p class='help-block'><?= _('Gli overlay richiedono una calibrazione astrometrica valida nella scheda Stazione. La griglia RA/Dec richiede anche coordinate geografiche e data UTC del FITS.') ?></p>
+                                <p class='help-block'><?= _('Gli overlay richiedono una calibrazione astrometrica valida nella scheda Stazione. Griglia, nomi, costellazioni e radianti richiedono anche coordinate geografiche e data UTC del FITS. I cataloghi sono offline; le etichette indicano posizioni previste, non oggetti rilevati automaticamente. I radianti geocentrici includono la deriva nel periodo di attivita, senza correzione per attrazione zenitale.') ?></p>
                             </div>
                             <div class='col-md-12 col-sm-12 col-xs-12'>
                                 <div class='col-md-8'>

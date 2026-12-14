@@ -8,13 +8,21 @@ $path = tempnam(__DIR__, 'overlay_');
 if ($path === false) throw new RuntimeException('Cannot create settings fixture');
 try {
     file_put_contents($path, '{"mediaPreview":true,"mediaProcessing":false,"other":"retained"}');
-    verifyOverlaySetting(MediaOverlayLogic::read($path) === array('previewCompass' => false, 'previewEquatorialGrid' => false), 'Legacy defaults');
-    $enabled = array('previewCompass' => true, 'previewEquatorialGrid' => true);
+    verifyOverlaySetting(MediaOverlayLogic::read($path) === array_fill_keys(MediaOverlayLogic::keys(), false), 'Legacy defaults');
+    $enabled = array_fill_keys(MediaOverlayLogic::keys(), true);
     MediaOverlayLogic::save($path, $enabled);
     verifyOverlaySetting(MediaOverlayLogic::read($path) === $enabled, 'Enabled round trip');
     $data = json_decode(file_get_contents($path), true);
     verifyOverlaySetting($data['mediaPreview'] === true && $data['mediaProcessing'] === false && $data['other'] === 'retained', 'Other settings preserved');
-    $disabled = array('previewCompass' => false, 'previewEquatorialGrid' => false);
+    MediaOverlayLogic::save($path, array('previewCompass' => false, 'previewEquatorialGrid' => false));
+    verifyOverlaySetting(MediaOverlayLogic::read($path)['previewStarNames'] === true &&
+        MediaOverlayLogic::read($path)['previewMeteorRadiants'] === true, 'Old clients preserve new preferences');
+    foreach (MediaOverlayLogic::keys() as $key) {
+        $options = array_fill_keys(MediaOverlayLogic::keys(), false);
+        $options[$key] = true;
+        verifyOverlaySetting(MediaOverlayLogic::save($path, $options) === $options, 'Independent preference: ' . $key);
+    }
+    $disabled = array_fill_keys(MediaOverlayLogic::keys(), false);
     MediaOverlayLogic::save($path, $disabled);
     verifyOverlaySetting(MediaOverlayLogic::read($path) === $disabled, 'Disabled round trip');
     $before = file_get_contents($path);

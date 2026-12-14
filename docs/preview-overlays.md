@@ -1,8 +1,10 @@
 # Overlay astrometrici delle anteprime
 
-Le preferenze `previewCompass` e `previewEquatorialGrid` di
-`info-media/info_media.json` controllano separatamente rosa dei venti e griglia
-RA/Dec. Chiavi assenti significano overlay disabilitati. Capture, Stack e Detection
+Le preferenze di `info-media/info_media.json` controllano separatamente gli overlay:
+`previewCompass` (rosa), `previewEquatorialGrid` (griglia RA/Dec), `previewStarNames`
+(stelle), `previewDeepSkyNames` (galassie/nebulose/ammassi), `previewConstellations`
+(figure e nomi) e `previewMeteorRadiants` (radianti degli sciami).
+Chiavi assenti significano overlay disabilitati. Capture, Stack e Detection
 le rileggono a ogni anteprima; le acquisizioni Scheduled e i video restano invariati.
 Le preferenze sono lette e salvate con lock sul file, conservando gli altri campi.
 
@@ -74,10 +76,41 @@ rifrazione atmosferica, nutazione o correzioni di precisione di un catalogo J200
 
 Segmenti sotto l'orizzonte, fuori dal campo o separati da discontinuita non vengono
 collegati. Senza tempo/posizione validi si omette la sola griglia; la rosa resta
-disponibile. Senza calibrazione valida, con camera diversa, calibrazione futura,
+disponibile. Anche i cataloghi richiedono tempo e posizione validi.
+Senza calibrazione valida, con camera diversa, calibrazione futura,
 centri esterni all'immagine o modello non invertibile si omettono gli overlay,
 con motivazione nel log PHP (`FITS overlay omitted` / `FITS RA/Dec grid omitted`).
 L'immagine rimane disponibile: non viene inventato un orientamento.
+
+## Cataloghi offline e radianti
+
+I file locali in `data/sky` includono 288 stelle con nome (HYG 4.1, V <=4.5), 88
+oggetti del cielo profondo (OpenNGC), 89 figure per le 88 costellazioni IAU
+(d3-celestial; Serpens ha due parti) e 53 sciami con dati completi di attivita e
+deriva (RMS/GMN). Fonti, revisioni, hash, licenze e script di ricostruzione sono
+documentati in [data/sky/README.md](../data/sky/README.md). Nessun fetch di rete
+avviene durante il rendering; i dati sono caricati una volta per richiesta PHP.
+
+Le coordinate J2000 vengono precesse alle coordinate medie di data con IAU 1976;
+alle stelle si applicano anche i moti propri del catalogo. Non si aggiungono
+rifrazione, nutazione o aberrazione. Le linee delle costellazioni sono campionate
+su archi di cerchio massimo, interrompendole sotto l'orizzonte o fuori campo.
+I nomi italiani sono usati dove presenti; gli altri nomi restano quelli originali.
+
+Le etichette sono posizioni **previste**, non riconoscimenti nell'immagine.
+La magnitudine integrata di un oggetto esteso non ne garantisce la visibilita.
+Per leggibilita si limitano le stelle a 60 etichette, il cielo profondo a 25
+(V <=7, con priorita a M31, M42 e M45) e i radianti a 12 per immagine; i nomi
+in collisione o ai bordi sono omessi. I cerchi mantengono la posizione del
+catalogo, mentre il testo puo essere spostato per evitare sovrapposizioni.
+
+I radianti geocentrici sono mostrati solo nella finestra di attivita del catalogo,
+usando la longitudine solare J2000 dell'istante FITS e la deriva RA/Dec rispetto
+al massimo. Il calcolo solare geometrico approssimato (Meeus) e verificato con
+valori indipendenti di Astronomy Engine, con tolleranza 0.02 gradi. Le finestre
+circolari gestiscono il passaggio a 0 gradi. La croce rosa e il centro del radiante
+previsto: non e un centroide misurato dalle detection e non applica attrazione
+zenitale o aberrazione diurna. Non predice il tasso meteorico dell'anno corrente.
 
 ## Test e diagnostica
 
@@ -86,6 +119,8 @@ Con PHP 7.4, fitspng 1.4 e ImageMagick installati:
 ```sh
 php tests/media_overlay_settings_test.php
 php tests/monthly_astrometry_test.php
+php tests/sky_catalog_test.php
+node tests/sky_settings_ui_test.js
 php tests/fits_overlay_test.php
 FITS_OVERLAY_TEST_API=1 php tests/fits_overlay_test.php
 php tests/fits_preview_test.php

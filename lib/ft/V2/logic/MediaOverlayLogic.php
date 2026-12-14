@@ -2,6 +2,17 @@
 
 /** Global preview options share the existing media settings JSON file. */
 class MediaOverlayLogic {
+    public static function keys() {
+        return array('previewCompass', 'previewEquatorialGrid', 'previewStarNames',
+            'previewDeepSkyNames', 'previewConstellations', 'previewMeteorRadiants');
+    }
+
+    private static function preferences(array $data) {
+        $preferences = array();
+        foreach (self::keys() as $key) $preferences[$key] = isset($data[$key]) && $data[$key] === true;
+        return $preferences;
+    }
+
     public static function read($path) {
         $handle = @fopen($path, 'rb');
         if ($handle === false) throw new RuntimeException('Impossibile leggere le impostazioni media.');
@@ -14,15 +25,17 @@ class MediaOverlayLogic {
             flock($handle, LOCK_UN);
             fclose($handle);
         }
-        return array(
-            'previewCompass' => isset($data['previewCompass']) && $data['previewCompass'] === true,
-            'previewEquatorialGrid' => isset($data['previewEquatorialGrid']) && $data['previewEquatorialGrid'] === true
-        );
+        return self::preferences($data);
     }
 
     public static function save($path, $options) {
         foreach (array('previewCompass', 'previewEquatorialGrid') as $key) {
             if (!is_array($options) || !isset($options[$key]) || !is_bool($options[$key])) {
+                throw new InvalidArgumentException('Impostazione non valida: ' . $key);
+            }
+        }
+        foreach (self::keys() as $key) {
+            if (array_key_exists($key, $options) && !is_bool($options[$key])) {
                 throw new InvalidArgumentException('Impostazione non valida: ' . $key);
             }
         }
@@ -32,7 +45,9 @@ class MediaOverlayLogic {
             if (!flock($handle, LOCK_EX)) throw new RuntimeException('Impostazioni media occupate.');
             $data = json_decode(stream_get_contents($handle), true);
             if (!is_array($data)) throw new RuntimeException('File impostazioni media non valido.');
-            foreach (array('previewCompass', 'previewEquatorialGrid') as $key) $data[$key] = $options[$key];
+            foreach (self::keys() as $key) {
+                if (array_key_exists($key, $options)) $data[$key] = $options[$key];
+            }
             $json = json_encode($data);
             rewind($handle);
             if (fwrite($handle, $json) !== strlen($json) || !ftruncate($handle, strlen($json)) || !fflush($handle)) {
@@ -42,6 +57,6 @@ class MediaOverlayLogic {
             flock($handle, LOCK_UN);
             fclose($handle);
         }
-        return array('previewCompass' => $options['previewCompass'], 'previewEquatorialGrid' => $options['previewEquatorialGrid']);
+        return self::preferences($data);
     }
 }

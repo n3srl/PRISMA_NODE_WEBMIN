@@ -74,15 +74,20 @@ $(document).ready(function () {
 
 // Persist overlay preferences independently of the preview/download toggles.
 $(function () {
-    var compass = $('#enable-preview-compass');
-    var grid = $('#enable-preview-equatorial-grid');
-    if (!compass.length) return;
-    var controls = compass.add(grid);
+    var fields = {
+        previewCompass: '#enable-preview-compass',
+        previewEquatorialGrid: '#enable-preview-equatorial-grid',
+        previewStarNames: '#enable-preview-star-names',
+        previewDeepSkyNames: '#enable-preview-deep-sky-names',
+        previewConstellations: '#enable-preview-constellations',
+        previewMeteorRadiants: '#enable-preview-meteor-radiants'
+    };
+    if (!$(fields.previewCompass).length) return;
+    var controls = $(Object.keys(fields).map(function (key) { return fields[key]; }).join(', '));
     var saved;
     var endpoint = '/lib/ft/V2/freeturefinal/media/overlays';
     function populate(data) {
-        compass.prop('checked', data.previewCompass);
-        grid.prop('checked', data.previewEquatorialGrid);
+        Object.keys(fields).forEach(function (key) { $(fields[key]).prop('checked', data[key] === true); });
     }
     function failure(xhr) {
         if (saved) populate(saved);
@@ -95,7 +100,8 @@ $(function () {
         controls.prop('disabled', false);
     }).fail(failure);
     controls.on('change', function () {
-        var data = {previewCompass: compass.is(':checked'), previewEquatorialGrid: grid.is(':checked')};
+        var data = {};
+        Object.keys(fields).forEach(function (key) { data[key] = $(fields[key]).is(':checked'); });
         controls.prop('disabled', true);
         $('#preview-overlays-status').text(_('Salvataggio in corso...')).removeClass('text-danger');
         $.ajax({url: '/lib/core/v1/csfr', dataType: 'json'}).then(function (csrf) {

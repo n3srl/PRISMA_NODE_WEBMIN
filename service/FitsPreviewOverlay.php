@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/AstrometricProjection.php';
+require_once __DIR__ . '/SkyCatalog.php';
 require_once __DIR__ . '/../lib/ft/V2/logic/MediaOverlayLogic.php';
 require_once __DIR__ . '/../lib/ft/V2/logic/MonthlyAstrometryLogic.php';
 
@@ -36,7 +37,7 @@ class FitsPreviewOverlay {
     public static function forSource(array $header, $source, $settingsPath, $configurationPath) {
         try {
             $preferences = MediaOverlayLogic::read($settingsPath);
-            if (!$preferences['previewCompass'] && !$preferences['previewEquatorialGrid']) return '';
+            if (!in_array(true, $preferences, true)) return '';
             $calibration = MonthlyAstrometryLogic::read($configurationPath);
             if ($calibration === null) throw new InvalidArgumentException('Calibrazione mensile assente');
             // Capture filenames use station codes; detection filenames may use station names.
@@ -67,17 +68,26 @@ class FitsPreviewOverlay {
         $this->elements = array();
         $this->labelBoxes = array();
         // Reserve compass labels first so the denser grid cannot obscure them.
-        if ($preferences['previewCompass']) $this->compass();
+        if (!empty($preferences['previewCompass'])) $this->compass();
         $compass = $this->elements;
         $this->elements = array();
-        if ($preferences['previewEquatorialGrid']) {
+        $catalogsEnabled = !empty($preferences['previewStarNames']) || !empty($preferences['previewDeepSkyNames'])
+            || !empty($preferences['previewConstellations']) || !empty($preferences['previewMeteorRadiants']);
+        if (!empty($preferences['previewEquatorialGrid']) || $catalogsEnabled) {
             $lat = self::number($header['SITELAT'] ?? null);
             $lon = self::number($header['SITELONG'] ?? null);
             $timesys = self::text($header['TIMESYS'] ?? 'UTC');
             if ($lat === null || $lon === null || abs($lat) > 90 || abs($lon) > 180 || $time === null || $timesys !== 'UTC') {
-                error_log('FITS RA/Dec grid omitted: valid SITELAT/SITELONG and UTC observation time required');
+                error_log('FITS RA/Dec grid/catalogs omitted: valid SITELAT/SITELONG and UTC observation time required');
             } else {
-                $this->equatorialGrid(deg2rad($lat), AstrometricProjection::siderealTime($time, $lon));
+                $latitude = deg2rad($lat);
+                $sidereal = AstrometricProjection::siderealTime($time, $lon);
+                if ($catalogsEnabled) $this->catalogs($preferences, $latitude, $sidereal, $time);
+                $objects = $this->elements;
+                $this->elements = array();
+                if (!empty($preferences['previewEquatorialGrid'])) $this->equatorialGrid($latitude, $sidereal);
+                // Grid geometry lies behind the catalogue markers and names.
+                $this->elements = array_merge($this->elements, $objects);
             }
         }
         $this->elements = array_merge($this->elements, $compass);
@@ -106,6 +116,119 @@ class FitsPreviewOverlay {
         }
     }
 
+    private function catalogPoint(array $object, $latitude, $sidereal, $time) {
+        $equatorial = SkyCatalog::ofDate($object, $time);
+        $horizontal = AstrometricProjection::equatorialToHorizontal($equatorial[0], $equatorial[1], $latitude, $sidereal);
+        return $this->point($horizontal['azimuth'], $horizontal['altitude']);
+    }
+
+    private function group($name, $draw) {
+        $start = count($this->elements);
+        $draw();
+        if (count($this->elements) > $start) {
+            array_splice($this->elements, $start, 0, array('<g data-layer="' . $name . '">'));
+            $this->elements[] = '</g>';
+        }
+    }
+
+    private function catalogs(array $preferences, $latitude, $sidereal, $time) {
+        $constellations = !empty($preferences['previewConstellations']) ? SkyCatalog::load('constellations') : array();
+        $this->group('constellation-lines', function () use ($constellations, $latitude, $sidereal, $time) {
+            foreach ($constellations as $constellation) {
+                foreach ($constellation['lines'] as $line) {
+                    for ($i = 1; $i < count($line); $i++) {
+                        $points = array();
+                        foreach (SkyCatalog::arc($line[$i - 1], $line[$i]) as $sample) {
+                            $points[] = $this->catalogPoint(array('ra' => $sample[0], 'dec' => $sample[1]), $latitude, $sidereal, $time);
+                        }
+                        $this->curve($points, '#9ca7ff', .45);
+                    }
+                }
+            }
+        });
+        // Reserve the best-known showpieces before dense stellar fields.
+        if (!empty($preferences['previewDeepSkyNames'])) {
+            $this->group('deep-sky', function () use ($latitude, $sidereal, $time) {
+                foreach (SkyCatalog::load('deep-sky') as $object) {
+                    if (!in_array($object['id'], array('M31', 'M42', 'M45'), true)) continue;
+                    $point = $this->catalogPoint($object, $latitude, $sidereal, $time);
+                    if ($point !== null) $this->objectLabel($point, $this->deepSkyText($object), '#91ffb5', 'deep-sky');
+                }
+            });
+        }
+        if (!empty($preferences['previewMeteorRadiants'])) {
+            $this->group('meteor-radiants', function () use ($latitude, $sidereal, $time) {
+                $names = array('GEM' => 'Geminidi', 'PER' => 'Perseidi', 'QUA' => 'Quadrantidi', 'ORI' => 'Orionidi',
+                    'LEO' => 'Leonidi', 'ETA' => 'Eta Aquaridi', 'LYR' => 'Liridi', 'DRA' => 'Draconidi', 'URS' => 'Ursidi',
+                    'NTA' => 'Tauridi N', 'STA' => 'Tauridi S', 'SDA' => 'Delta Aquaridi S');
+                $count = 0;
+                foreach (SkyCatalog::activeShowers($time) as $shower) {
+                    $point = $this->catalogPoint($shower, $latitude, $sidereal, $time);
+                    $name = ($names[$shower['code']] ?? $shower['code']) . ' (rad.)';
+                    if ($point !== null && $this->objectLabel($point, $name, '#ff91d0', 'radiant')) $count++;
+                    if ($count >= 12) break;
+                }
+            });
+        }
+        if (!empty($preferences['previewStarNames'])) {
+            $this->group('stars', function () use ($latitude, $sidereal, $time) {
+                $count = 0;
+                foreach (SkyCatalog::load('stars') as $star) {
+                    $point = $this->catalogPoint($star, $latitude, $sidereal, $time);
+                    if ($point !== null && $this->objectLabel($point, $star['name'], '#fff2c6', 'star')) $count++;
+                    if ($count >= 60) break;
+                }
+            });
+        }
+        if (!empty($preferences['previewDeepSkyNames'])) {
+            $this->group('deep-sky', function () use ($latitude, $sidereal, $time) {
+                $count = 0;
+                foreach (SkyCatalog::load('deep-sky') as $object) {
+                    // Integrated magnitude does not imply detection of an extended object.
+                    if ($object['mag'] > 7 || in_array($object['id'], array('M31', 'M42', 'M45'), true)) continue;
+                    $point = $this->catalogPoint($object, $latitude, $sidereal, $time);
+                    if ($point !== null && $this->objectLabel($point, $this->deepSkyText($object), '#91ffb5', 'deep-sky')) $count++;
+                    if ($count >= 22) break;
+                }
+            });
+        }
+        $this->group('constellation-names', function () use ($constellations, $latitude, $sidereal, $time) {
+            foreach ($constellations as $constellation) {
+                $point = $this->catalogPoint(array('ra' => $constellation['center'][0], 'dec' => $constellation['center'][1]), $latitude, $sidereal, $time);
+                if ($point === null) continue;
+                foreach (array(array(0, 0), array(0, -24), array(0, 24), array(35, -24), array(-35, 24)) as $shift) {
+                    if ($this->label(array($point[0] + $shift[0], $point[1] + $shift[1]),
+                        $constellation['name_it'] ?: $constellation['name'], '#bbc2ff')) break;
+                }
+            }
+        });
+    }
+
+    private function deepSkyText(array $object) {
+        $name = $object['name_it'] ?: $object['name'];
+        $name = preg_replace('/^(Galassia di |Nebulosa di |Nebulosa |Ammasso di )/u', '', $name);
+        return $object['id'] . ($name !== '' ? ' ' . $name : '');
+    }
+
+    /** Labels are displaced from their catalog position; the marker stays exact. */
+    private function objectLabel(array $point, $text, $color, $kind) {
+        $offset = $this->textHalfWidth($text) + 10;
+        foreach (array(array($offset, -5), array(-$offset, -5), array($offset, 18), array(-$offset, 18),
+            array(0, -20), array(0, 30), array($offset, -28), array(-$offset, -28)) as $shift) {
+            if (!$this->label(array($point[0] + $shift[0], $point[1] + $shift[1]), $text, $color)) continue;
+            $radius = $kind === 'radiant' ? 10 : ($kind === 'deep-sky' ? 6 : 3);
+            $this->elements[] = '<circle cx="' . number_format($point[0], 2, '.', '') . '" cy="'
+                . number_format($point[1], 2, '.', '') . '" r="' . $radius . '" fill="none" stroke="' . $color . '"/>';
+            if ($kind === 'radiant') {
+                $this->elements[] = '<path fill="none" stroke="' . $color . '" d="M '
+                    . self::coordinate(array($point[0] - 14, $point[1])) . ' L ' . self::coordinate(array($point[0] + 14, $point[1]))
+                    . ' M ' . self::coordinate(array($point[0], $point[1] - 14)) . ' L ' . self::coordinate(array($point[0], $point[1] + 14)) . '"/>';
+            }
+            return true;
+        }
+        return false;
+    }
+
     private function equatorialGrid($latitude, $siderealTime) {
         // RA every 2h, declination every 15 degrees. Only above-horizon samples survive.
         for ($ra = 0; $ra < 360; $ra += 30) {
@@ -129,7 +252,7 @@ class FitsPreviewOverlay {
     }
 
     /** Break at horizon/FOV gaps instead of connecting unrelated ends of a curve. */
-    private function curve(array $points, $color) {
+    private function curve(array $points, $color, $opacity = .7) {
         $segment = array();
         $previous = null;
         foreach (array_merge($points, array(null)) as $point) {
@@ -137,7 +260,7 @@ class FitsPreviewOverlay {
                 && hypot($point[0] - $previous[0], $point[1] - $previous[1]) > hypot($this->width, $this->height) / 5;
             if ($point === null || $jump) {
                 if (count($segment) > 1) $this->elements[] = '<polyline fill="none" stroke="' . $color
-                    . '" stroke-width="1" stroke-opacity="0.7" points="' . implode(' ', $segment) . '"/>';
+                    . '" stroke-width="1" stroke-opacity="' . $opacity . '" points="' . implode(' ', $segment) . '"/>';
                 $segment = array();
             }
             if ($point !== null) $segment[] = self::coordinate($point);
@@ -154,20 +277,27 @@ class FitsPreviewOverlay {
     }
 
     private function label(array $point, $text, $color) {
-        // Text is fixed labels plus integers, not any value taken from a FITS header.
         $fontSize = max(11, min(18, (int) ($this->width / 65)));
-        $halfWidth = strlen($text) * $fontSize * 0.32 + 3;
+        $halfWidth = $this->textHalfWidth($text);
         $box = array($point[0] - $halfWidth, $point[1] - $fontSize,
             $point[0] + $halfWidth, $point[1] + 4);
+        if ($box[0] < 2 || $box[1] < 2 || $box[2] > $this->width - 2 || $box[3] > $this->height - 2) return false;
         foreach ($this->labelBoxes as $occupied) {
             if ($box[0] < $occupied[2] && $box[2] > $occupied[0]
-                && $box[1] < $occupied[3] && $box[3] > $occupied[1]) return;
+                && $box[1] < $occupied[3] && $box[3] > $occupied[1]) return false;
         }
         $this->labelBoxes[] = $box;
         $this->elements[] = '<text x="' . number_format($point[0], 2, '.', '') . '" y="'
             . number_format($point[1], 2, '.', '') . '" font-family="sans-serif" font-size="'
             . $fontSize . '" text-anchor="middle" fill="' . $color
-            . '" stroke="#111111" stroke-width="0.4">' . $text . '</text>';
+            . '" stroke="#111111" stroke-width="0.4">' . htmlspecialchars($text, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+        return true;
+    }
+
+    private function textHalfWidth($text) {
+        $length = preg_match_all('/./us', $text, $unused);
+        $fontSize = max(11, min(18, (int) ($this->width / 65)));
+        return ($length === false ? strlen($text) : $length) * $fontSize * .32 + 3;
     }
 
     private static function coordinate(array $point) {

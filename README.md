@@ -1,5 +1,13 @@
 # PRISMA_NODE_WEBMIN
 
+## Offline sky annotations
+
+Settings provides independent switches for named stars, galaxies/nebulae/clusters,
+constellation figures/names and seasonal meteor-shower radiants on Capture,
+Stack and Detection previews. Catalogs and licence notices are bundled under
+`data/sky`; rendering needs no online catalog or API key. See
+[preview overlays](docs/preview-overlays.md) for coordinates, limitations and tests.
+
 ## Monthly calibration import
 
 In Station, **IMPORTA DA GRAFANA** imports and saves the latest monthly solution
