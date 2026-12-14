@@ -78,9 +78,10 @@ rifrazione atmosferica, nutazione o correzioni di precisione di un catalogo J200
 Segmenti sotto l'orizzonte, fuori dal campo o separati da discontinuita non vengono
 collegati. Senza tempo/posizione validi si omette la sola griglia; la rosa resta
 disponibile. Anche i cataloghi richiedono tempo e posizione validi.
-La soluzione salvata viene applicata anche alle immagini precedenti alla sua
-data: il mese e l'eventuale `solution_date` sono riferimenti della calibrazione,
-non un blocco temporale delle anteprime. La posizione di griglia, stelle, sciami,
+Se e salvata una soluzione singola, viene applicata anche alle immagini precedenti
+alla sua data. Con uno storico sincronizzato viene scelta localmente la soluzione
+del periodo dell'immagine, come descritto sotto. Non esiste un blocco temporale
+delle anteprime. La posizione di griglia, stelle, sciami,
 Sole, Luna e pianeti continua a dipendere dall'istante del FITS, non da tali date.
 Senza calibrazione valida, con camera diversa,
 centri esterni all'immagine o modello non invertibile si omettono gli overlay,
@@ -175,7 +176,8 @@ e conservato come `fallback_from_reference` nel commento JSON Freeture. Errori
 di rete/autenticazione/query non attivano il ripiego e non cambiano la config.
 Il riferimento preciso e conservato come `solution_reference`/`solution_date`
 quando presente; una modifica manuale dal form rimuove questa provenienza.
-Il pulsante dell'ultima mensile resta separato ed esplicitamente nominato.
+L'importazione di una detection sostituisce l'eventuale storico con quella
+soluzione singola; la conferma informa della sovrascrittura.
 
 Limite verificato: `camera.configurations` e `camera.solutions` nel datasource
 contengono riferimenti a file, non il testo del `.ini` o del file soluzione.
@@ -185,8 +187,50 @@ Per questo non si presenta il catalogo dei percorsi come prova della configurazi
 in uso: il report della detection e il riferimento effettivo, e i coefficienti
 importati sono quelli indicizzati per quella data nel database (non un confronto
 byte per byte col file IDL). Rotazione e geometria non sono importabili da quei
-soli percorsi e rimangono configurabili a mano. La calibrazione salvata e unica
-per la stazione; non viene cambiata automaticamente per ogni FITS storico.
+soli percorsi e rimangono configurabili a mano.
+
+### Sincronizzazione dello storico locale
+
+Il pulsante **SINCRONIZZA SOLUZIONI DA GRAFANA** legge l'indice `camera.solutions`
+per il codice stazione salvato in Freeture. I riferimenti sono ricavati dai percorsi
+dei file `CAMERA_AAAAMM[GG]_astro_solution.txt`, senza scaricare o eseguire quei file.
+Una seconda query SQL recupera tutti i coefficienti delle sole soluzioni indicizzate
+dalle tabelle mensili/giornaliere, in un'unica risposta. Non si aggiungono mesi
+presenti nella tabella delle calibrazioni ma assenti nell'indice delle soluzioni.
+
+Modello, coefficienti, qualita, riferimenti, date e rotazione vengono conservati
+nello stesso commento JSON `WEBMIN_MONTHLY_ASTROMETRY` del file di configurazione
+Freeture. Il campo `history` contiene le soluzioni ordinate per data; i campi
+principali mostrati nel form corrispondono alla piu recente. Non serve un database
+locale. L'interfaccia mostra numero, intervallo delle date ed elenco dei riferimenti.
+
+Le preview di Capture, Stack e Detection leggono **soltanto la configurazione
+locale**: non chiamano Grafana, non aggiornano lo storico e non richiedono rete.
+La selezione usa la data UTC del FITS (con la gestione di tempo/esposizione gia
+descritta): ogni soluzione vale dalla propria data, inclusa, fino alla successiva,
+esclusa. Nei mesi mancanti resta quella precedente; dopo l'ultima resta l'ultima.
+Prima della prima soluzione si usa la prima disponibile, coerentemente al ripiego
+del selettore IDL. Il giorno 00 conserva la propria identita e decorre dall'ultimo
+giorno del mese precedente. Nessun campo data viene sostituito con la data della
+calibrazione per calcolare stelle, griglia, radianti o corpi del Sistema Solare.
+
+Se l'indice e vuoto/assente, si importa e salva soltanto l'ultima mensile disponibile,
+applicata a tutte le immagini, come nel comportamento precedente. Se manca anche
+quella, il salvataggio fallisce lasciando intatta la configurazione. Un indice
+malformato, errori di rete/query, duplicati o coefficienti mancanti per un riferimento
+non vuoto interrompono la sincronizzazione: non viene salvato uno storico parziale
+e non viene assegnata una mensile diversa a un riferimento mancante.
+
+Si validano al massimo 512 soluzioni, tutte della stessa stazione con date univoche;
+il codice stazione e ricontrollato dentro il lock di scrittura. La rotazione FITS
+locale e mantenuta in ogni soluzione. Il salvataggio manuale rimane disponibile:
+con conferma sostituisce lo storico con una soluzione singola. Tutte le operazioni
+preservano le altre impostazioni Freeture e non scrivono mai i FITS originali.
+
+Verificato il 14 dicembre 2026 con configurazioni temporanee: ITTO09 sincronizza
+23 soluzioni, ITLO06 20, ITSI09 6. Per la capture ITSI09 del 21 settembre 2026
+viene selezionata `ITSI09_202609`. Questi conteggi riguardano l'indice archivio,
+non il totale delle calibrazioni mensili prodotte.
 
 Con PHP 7.4, fitspng 1.4 e ImageMagick installati:
 
@@ -196,6 +240,7 @@ php tests/monthly_astrometry_test.php
 php tests/sky_catalog_test.php
 php tests/solar_system_test.php
 php tests/grafana_calibration_test.php
+php tests/astrometry_history_test.php
 node tests/station_astrometry_import_test.js
 node tests/sky_settings_ui_test.js
 php tests/fits_overlay_test.php

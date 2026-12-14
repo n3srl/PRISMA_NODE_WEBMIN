@@ -52,8 +52,8 @@ class FitsPreviewOverlay {
                 throw new InvalidArgumentException('FITS di una camera diversa');
             }
             $time = self::observationTime($header, $source);
-            // The saved solution also applies to historical previews. Sky positions
-            // still use the observation time, never the calibration date.
+            $calibration = MonthlyAstrometryLogic::forObservation($calibration, $time);
+            // Sky positions use the observation time, never the selected solution date.
             $drawing = new self($calibration, (int) $header['NAXIS1'], (int) $header['NAXIS2']);
             return $drawing->svg($preferences, $header, $time);
         } catch (RuntimeException | InvalidArgumentException $error) {

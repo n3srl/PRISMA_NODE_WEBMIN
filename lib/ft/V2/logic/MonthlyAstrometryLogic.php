@@ -72,7 +72,42 @@ class MonthlyAstrometryLogic {
             $result['solution_reference'] = $reference;
             $result['solution_date'] = $date;
         }
+        if (array_key_exists('history', $data)) {
+            if (!is_array($data['history']) || count($data['history']) < 1 || count($data['history']) > 512) {
+                throw new InvalidArgumentException('Storico astrometrico non valido (1-512 soluzioni).');
+            }
+            $history = array(); $dates = array();
+            foreach ($data['history'] as $entry) {
+                if (!is_array($entry) || array_key_exists('history', $entry) || !isset($entry['solution_reference'], $entry['solution_date'])) {
+                    throw new InvalidArgumentException('Riferimento mancante nello storico astrometrico.');
+                }
+                $entry = self::validate($entry);
+                if ($entry['camera_code'] !== $result['camera_code'] || isset($dates[$entry['solution_date']])) {
+                    throw new InvalidArgumentException('Camera diversa o data ambigua nello storico astrometrico.');
+                }
+                $dates[$entry['solution_date']] = true;
+                $history[] = $entry;
+            }
+            usort($history, function ($a, $b) { return strcmp($a['solution_date'], $b['solution_date']); });
+            if ($result !== $history[count($history) - 1]) throw new InvalidArgumentException('La soluzione principale non coincide con l ultima dello storico.');
+            $result['history'] = $history;
+        }
         return $result;
+    }
+
+    /** Intervals run from each UTC solution date up to the next date, excluded. */
+    public static function forObservation(array $calibration, $time) {
+        if (empty($calibration['history'])) return $calibration;
+        $history = $calibration['history'];
+        if ($time === null) return $history[count($history) - 1]; // Compass can work without UTC.
+        $date = gmdate('Y-m-d', (int) $time);
+        // Match the IDL fallback before the first archived solution: use the earliest.
+        $selected = $history[0];
+        foreach ($history as $entry) {
+            if (strcmp($entry['solution_date'], $date) > 0) break;
+            $selected = $entry;
+        }
+        return $selected;
     }
 
     public static function referenceDate($cameraCode, $reference) {

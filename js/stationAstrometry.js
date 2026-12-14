@@ -30,6 +30,11 @@ $(function () {
         $('#astrometry-imported-reference').text(data && data.solution_reference
             ? _('Riferimento importato: ') + data.solution_reference + ' (' + data.solution_date + ')'
             : data && data.fallback_from_reference ? _('Riferimento non disponibile: ') + data.fallback_from_reference + _('. Usata ultima mensile disponibile: ') + data.month_start.slice(0, 7) : '').toggleClass('text-warning', !!(data && data.fallback_from_reference));
+        var history = data && Array.isArray(data.history) ? data.history : [];
+        $('#astrometry-history-summary').text(!data ? _('Nessuna calibrazione salvata.') : history.length
+            ? _('Selezione automatica per data FITS: ') + history.length + _(' soluzioni salvate, dal ') + history[0].solution_date + _(' al ') + history[history.length - 1].solution_date + _('. I campi mostrano la soluzione piu recente.')
+            : _('Soluzione singola: applicata a tutte le immagini, anche precedenti.'));
+        $('#astrometry-history-list').text(history.map(function (entry) { return entry.solution_date + ' — ' + entry.solution_reference; }).join('\n'));
     }
 
     function failed(xhr) {
@@ -74,19 +79,19 @@ $(function () {
             }
             var cameraCode = response.data.camera_code;
             var selection = reference ? _('Importare da Grafana la soluzione indicata nel report della detection: ') + reference + ' (' + cameraCode + ')'
-                : _('Importare da Grafana l ultima calibrazione mensile per la stazione ') + cameraCode;
+                : _('Sincronizzare da Grafana tutte le soluzioni indicizzate per la stazione ') + cameraCode + _('. Le preview sceglieranno la soluzione per data FITS. Se l indice e vuoto verra salvata l ultima mensile disponibile.');
             if (reference) selection += _('. Se assente, verra usata l ultima mensile disponibile per questa stazione.');
             if (!window.confirm(selection +
-                    '?\n\n' + _('I valori della calibrazione salvata e le modifiche manuali non salvate saranno sovrascritti. La nuova calibrazione verra salvata subito nel file di configurazione Freeture. La rotazione FITS gia salvata viene mantenuta.'))) {
+                    '?\n\n' + _('La calibrazione salvata, l eventuale storico e le modifiche manuali non salvate saranno sovrascritti. I dati verranno salvati subito nel file di configurazione Freeture. La rotazione FITS gia salvata viene mantenuta.'))) {
                 status(_('Importazione annullata.'));
                 return null;
             }
-            status(_('Recupero e salvataggio della calibrazione da Grafana...'));
+            status(reference ? _('Recupero e salvataggio della calibrazione da Grafana...') : _('Sincronizzazione e salvataggio delle soluzioni da Grafana...'));
             return $.ajax({url: '/lib/core/v1/csfr', dataType: 'json'}).then(function (csrf) {
                 var request = {confirmed: true, camera_code: cameraCode};
                 if (reference) request.solution_reference = reference;
                 return $.ajax({url: '/lib/ft/V2/freeturefinal/astrometry/grafana', type: 'POST',
-                    contentType: 'application/json', dataType: 'json', timeout: 35000,
+                    contentType: 'application/json', dataType: 'json', timeout: 90000,
                     data: JSON.stringify({token: csrf.data.token, data: request})});
             });
         }).done(function (response) {
@@ -96,7 +101,9 @@ $(function () {
             populate(saved);
             editing(false);
             imported = true;
-            status(_('Calibrazione importata e salvata per ') + saved.camera_code + ' (' + saved.month_start.slice(0, 7) + ').');
+            status(saved.history && saved.history.length
+                ? _('Sincronizzate ') + saved.history.length + _(' soluzioni per ') + saved.camera_code + _('. Le preview usano lo storico locale in base alla data FITS.')
+                : (reference ? _('Calibrazione importata e salvata per ') : _('Indice vuoto: salvata l ultima mensile disponibile per ')) + saved.camera_code + ' (' + saved.month_start.slice(0, 7) + ').');
         }).fail(function (error) {
             if (error instanceof Error) status(error.message, true);
             else failed(error);
@@ -119,6 +126,7 @@ $(function () {
             form[0].reportValidity();
             return;
         }
+        if (saved && saved.history && saved.history.length && !window.confirm(_('Il salvataggio manuale sostituira lo storico sincronizzato con questa soluzione singola, applicata a tutte le immagini. Continuare?'))) return;
         var data = {parameters: {}};
         fields.forEach(function (key) { data[key] = $('#astrometry-' + key).val(); });
         data.month_start += '-01';

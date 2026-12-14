@@ -5,7 +5,9 @@
             <div class="clearfix"></div>
         </div>
         <div class="x_content">
-            <p><?= _('Inserisci la soluzione mensile della camera oppure importa da Grafana l ultima soluzione disponibile per il codice stazione salvato in Freeture. I dati vengono conservati nel file di configurazione Freeture e restano modificabili a mano. I campi con * sono obbligatori.') ?></p>
+            <p><?= _('Sincronizza da Grafana tutte le soluzioni nell indice della stazione salvata in Freeture: le preview scelgono automaticamente la soluzione relativa alla data del FITS. Se l indice e vuoto viene salvata l ultima mensile disponibile. Puoi anche inserire a mano una soluzione singola. Tutti i dati rimangono nel file di configurazione Freeture. I campi con * sono obbligatori.') ?></p>
+            <p id="astrometry-history-summary" class="help-block"></p>
+            <details><summary><?= _('Elenco delle soluzioni salvate') ?></summary><pre id="astrometry-history-list" style="max-height:240px;overflow:auto"></pre></details>
             <form id="monthly-astrometry-form" class="form-horizontal file-upload">
                 <?php
                 $astrometryFields = array(
@@ -41,7 +43,7 @@
                 <div class="clearfix"></div>
                 <p id="monthly-astrometry-status" role="status" aria-live="polite"></p>
                 <p id="astrometry-imported-reference" class="help-block"></p>
-                <button id="monthly-astrometry-import" type="button" class="btn btn-info"><?= _('IMPORTA ULTIMA MENSILE') ?></button>
+                <button id="monthly-astrometry-import" type="button" class="btn btn-info"><?= _('SINCRONIZZA SOLUZIONI DA GRAFANA') ?></button>
                 <button id="monthly-astrometry-edit" type="button" class="btn btn-success btn-blue-success" disabled><?= _('MODIFICA') ?></button>
                 <button id="monthly-astrometry-save" type="submit" class="btn btn-success" style="display:none"><?= _('SALVA CALIBRAZIONE') ?></button>
                 <button id="monthly-astrometry-undo" type="button" class="btn btn-warning" style="display:none"><?= _('ANNULLA') ?></button>
@@ -52,7 +54,7 @@
             <label for="astrometry-solution-reference"><?= _('Riferimento solution del report IDL') ?></label>
             <input id="astrometry-solution-reference" type="text" maxlength="1024" class="form-control" placeholder="ITLO06_202510">
             <button id="detection-astrometry-import" type="button" class="btn btn-info"><?= _('IMPORTA SOLUZIONE DETECTION') ?></button>
-            <p class="help-block"><?= _('Grafana fornisce i coefficienti indicizzati per data, non il contenuto del file .ini della pipeline. La rotazione FITS va verificata nella configurazione PASCAL/IDL. La soluzione salvata viene usata per tutti gli overlay di questa stazione; non viene cambiata automaticamente per ogni FITS. Una modifica manuale rimuove il riferimento importato.') ?></p>
+            <p class="help-block"><?= _('Grafana fornisce i coefficienti indicizzati per data, non il contenuto del file .ini della pipeline. La rotazione FITS va verificata nella configurazione PASCAL/IDL e viene mantenuta per tutte le soluzioni sincronizzate. Il salvataggio manuale o l importazione di una detection sostituiscono lo storico con una soluzione singola per tutte le preview. Una modifica manuale rimuove il riferimento importato.') ?></p>
         </div>
     </div>
 </div>

@@ -121,27 +121,42 @@ class GrafanaCalibrationLogic {
     }
 
     public static function solution($response, $cameraCode) {
+        $rows = self::rows($response);
+        if (count($rows) === 0) throw new RuntimeException('Nessuna calibrazione disponibile per ' . $cameraCode . '.');
+        if (count($rows) !== 1) throw new RuntimeException('Nessuna soluzione univoca ricevuta da Grafana.');
+        return self::rowSolution($rows[0], $cameraCode);
+    }
+
+    private static function rows($response) {
         $result = isset($response['results']['A']) ? $response['results']['A'] : null;
         if (!is_array($result) || !empty($result['error']) || (isset($result['status']) && $result['status'] !== 200)) {
             throw new RuntimeException('La query di calibrazione su Grafana non e riuscita.');
         }
-        $frames = isset($result['frames']) ? $result['frames'] : array();
+        $frames = isset($result['frames']) ? $result['frames'] : null;
         if (!is_array($frames)) throw new RuntimeException('Formato della risposta Grafana inatteso.');
-        if (count($frames) === 0 || (count($frames) === 1 && empty($frames[0]['data']['values']))) {
-            throw new RuntimeException('Nessuna calibrazione disponibile per ' . $cameraCode . '.');
+        if (count($frames) === 0) {
+            return array();
         }
         if (count($frames) !== 1 || !isset($frames[0]['schema']['fields'], $frames[0]['data']['values']) ||
                 !is_array($frames[0]['schema']['fields']) || !is_array($frames[0]['data']['values'])) {
             throw new RuntimeException('Formato della risposta Grafana inatteso.');
         }
-        $row = array();
+        if (count($frames[0]['schema']['fields']) !== count($frames[0]['data']['values'])) throw new RuntimeException('Colonne Grafana non valide.');
+        $rows = array(); $names = array(); $size = null;
         foreach ($frames[0]['schema']['fields'] as $index => $field) {
             $column = isset($frames[0]['data']['values'][$index]) ? $frames[0]['data']['values'][$index] : array();
-            if (!isset($field['name']) || !is_array($column) || count($column) !== 1) {
-                throw new RuntimeException('Nessuna soluzione univoca ricevuta da Grafana.');
+            if (!isset($field['name']) || !is_string($field['name']) || isset($names[$field['name']]) || !is_array($column)
+                || count($column) > 512 || ($size !== null && count($column) !== $size)) {
+                throw new RuntimeException('Colonne Grafana non valide.');
             }
-            $row[$field['name']] = $column[0];
+            $names[$field['name']] = true;
+            $size = count($column);
+            foreach (array_values($column) as $rowIndex => $value) $rows[$rowIndex][$field['name']] = $value;
         }
+        return $rows;
+    }
+
+    private static function rowSolution(array $row, $cameraCode) {
         foreach (array('camera_code', 'month_start', 'star_count', 'residual_az', 'residual_zd', 'model', 'parameters_json') as $key) {
             if (!array_key_exists($key, $row)) throw new RuntimeException('Campo mancante nella risposta Grafana: ' . $key);
         }
@@ -153,6 +168,97 @@ class GrafanaCalibrationLogic {
         } catch (InvalidArgumentException $e) {
             throw new RuntimeException('Soluzione Grafana incompleta o non valida: ' . $e->getMessage());
         }
+    }
+
+    public static function indexQuery($cameraCode) {
+        $payload = self::query($cameraCode);
+        $payload['queries'][0]['rawSql'] = "SELECT code AS camera_code, solutions::text AS solutions_json FROM public.camera WHERE code = '" . $cameraCode . "'";
+        return $payload;
+    }
+
+    /** Only entries with an actual astro_solution file identify an archived IDL solution. */
+    public static function archiveReferences($response, $cameraCode) {
+        $rows = self::rows($response);
+        if (!$rows) return array();
+        if (count($rows) !== 1 || ($rows[0]['camera_code'] ?? null) !== $cameraCode || !array_key_exists('solutions_json', $rows[0])) {
+            throw new RuntimeException('Indice delle soluzioni Grafana non valido per la stazione.');
+        }
+        $json = $rows[0]['solutions_json'];
+        if ($json === null) return array();
+        if (!is_string($json)) throw new RuntimeException('Indice delle soluzioni Grafana non valido.');
+        $entries = json_decode($json, true);
+        if (json_last_error() === JSON_ERROR_NONE && $entries === null) return array();
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($entries) || substr(ltrim($json), 0, 1) !== '[' || count($entries) > 512) {
+            throw new RuntimeException('Indice delle soluzioni Grafana non valido (massimo 512 soluzioni).');
+        }
+        $references = array(); $dates = array();
+        foreach ($entries as $entry) {
+            if (!is_array($entry) || !isset($entry['files']) || !is_array($entry['files']) || count($entry['files']) > 128) {
+                throw new RuntimeException('Elenco file della soluzione Grafana non valido.');
+            }
+            $found = array();
+            foreach ($entry['files'] as $file) {
+                if (!is_string($file) || strlen($file) > 2048) throw new RuntimeException('Percorso della soluzione Grafana non valido.');
+                $file = str_replace('\\', '/', $file);
+                $folder = basename(dirname($file));
+                if (basename($file) !== $folder . '_astro_solution.txt') continue;
+                $selected = self::reference($cameraCode, $folder);
+                $found[$folder] = $selected;
+            }
+            if (count($found) !== 1) throw new RuntimeException('File astro_solution assente o ambiguo nell indice Grafana.');
+            $selected = reset($found);
+            if (isset($references[$selected['solution_reference']]) || isset($dates[$selected['solution_date']])) {
+                throw new RuntimeException('Soluzione duplicata o data ambigua nell indice Grafana.');
+            }
+            $dates[$selected['solution_date']] = true;
+            $references[$selected['solution_reference']] = $selected;
+        }
+        uasort($references, function ($a, $b) { return strcmp($a['solution_date'], $b['solution_date']); });
+        return $references;
+    }
+
+    /** Fetch all indexed dates in one SQL request, without querying Grafana for each preview. */
+    public static function archiveQuery($cameraCode, array $references) {
+        if (!$references || count($references) > 512) throw new InvalidArgumentException('Numero soluzioni dello storico non valido.');
+        $payload = self::query($cameraCode); $parts = array();
+        foreach ($references as $selected) {
+            $selected = self::reference($cameraCode, $selected['solution_reference']);
+            $sql = self::queryReference($cameraCode, $selected['solution_reference'])['queries'][0]['rawSql'];
+            $parts[] = "SELECT '" . $selected['solution_reference'] . "' AS requested_reference, q.* FROM (" . $sql . ') q';
+        }
+        $payload['queries'][0]['rawSql'] = implode(' UNION ALL ', $parts);
+        return $payload;
+    }
+
+    public static function synchronize($path, $expectedCameraCode, $fetch = null) {
+        $cameraCode = MonthlyAstrometryLogic::stationCode($path);
+        if ($cameraCode !== $expectedCameraCode) throw new RuntimeException('Il codice stazione e cambiato. Confermare nuovamente la sincronizzazione.');
+        $request = function ($payload) use ($fetch) { return $fetch === null ? self::fetch($payload) : call_user_func($fetch, $payload); };
+        $references = self::archiveReferences($request(self::indexQuery($cameraCode)), $cameraCode);
+        // Only a genuinely empty index falls back to one latest monthly calibration.
+        if (!$references) return self::import($path, $cameraCode, $fetch);
+        $rows = self::rows($request(self::archiveQuery($cameraCode, $references)));
+        $existing = MonthlyAstrometryLogic::read($path);
+        $rotation = $existing === null ? 1 : $existing['fits_rotate'];
+        $history = array();
+        foreach ($rows as $row) {
+            $ref = $row['requested_reference'] ?? null;
+            if (!is_string($ref) || !isset($references[$ref]) || isset($history[$ref])) throw new RuntimeException('Soluzione Grafana inattesa o duplicata nello storico.');
+            $solution = self::rowSolution($row, $cameraCode);
+            $date = $references[$ref]['solution_date'];
+            if ($solution['month_start'] !== substr($date, 0, 7) . '-01') throw new RuntimeException('Data soluzione Grafana diversa dal riferimento indicizzato.');
+            $solution['solution_reference'] = $ref;
+            $solution['solution_date'] = $date;
+            $solution['fits_rotate'] = $rotation;
+            $history[$ref] = $solution;
+        }
+        $missing = array_diff(array_keys($references), array_keys($history));
+        if ($missing) throw new RuntimeException('Coefficienti mancanti per le soluzioni indicizzate: ' . implode(', ', $missing) . '. Configurazione non modificata.');
+        $ordered = array();
+        foreach ($references as $ref => $selected) $ordered[] = $history[$ref];
+        $solution = $ordered[count($ordered) - 1];
+        $solution['history'] = $ordered;
+        return MonthlyAstrometryLogic::save($path, $solution, $cameraCode);
     }
 
     /** $fetch is a test seam; the HTTP endpoint never accepts a URL or query. */

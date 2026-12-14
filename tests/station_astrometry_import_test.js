@@ -13,6 +13,10 @@ const fixture = {camera_code: 'ITLO11', month_start: '2026-11-01', model: 'proj_
 let confirmImport = true;
 let confirmMessage = '';
 let mode = 'success';
+const historyFixture = {...fixture, history: [
+    {...fixture, month_start: '2026-09-01', solution_reference: 'ITLO11_202609', solution_date: '2026-09-01'},
+    {...fixture, solution_reference: 'ITLO11_202611', solution_date: '2026-11-01'}
+]};
 class AjaxPromise {
     constructor(promise) { this.promise = promise; }
     then(success, failure) { return new AjaxPromise(this.promise.then(success, failure)); }
@@ -52,7 +56,7 @@ jquery.ajax = options => {
         response = {result: true, data: {token: 'test-token'}};
     } else if (options.type === 'POST') {
         if (mode === 'network') return new AjaxPromise(Promise.reject({responseJSON: {message: 'Grafana unreachable'}}));
-        response = {result: true, data: fixture};
+        response = {result: true, data: mode === 'history' ? historyFixture : fixture};
     } else response = {result: true, data: {camera_code: 'ITLO11'}};
     return new AjaxPromise(Promise.resolve(response));
 };
@@ -110,6 +114,27 @@ const click = key => nodes['#monthly-astrometry-' + key].handlers.click();
     }}, 'Exact detection reference with station identity from server');
     assert.match(confirmMessage, /Se assente/);
     assert.equal(nodes['#detection-astrometry-import'].disabled, false, 'Detection import control restored');
+    mode = 'history';
+    calls.length = 0;
+    click('import');
+    await settle();
+    assert.match(confirmMessage, /tutte le soluzioni indicizzate/);
+    assert.match(confirmMessage, /indice e vuoto/);
+    assert.match(nodes['#astrometry-history-summary'].text, /2 soluzioni salvate/);
+    assert.match(nodes['#astrometry-history-list'].text, /ITLO11_202609/);
+    assert.match(nodes['#astrometry-history-list'].text, /ITLO11_202611/);
+    assert.equal(calls.filter(call => call.type === 'POST').length, 1, 'One sync button request downloads whole archive server-side');
+    // Cancelling a manual override must preserve the local history.
+    calls.length = 0; confirmImport = false;
+    nodes['#monthly-astrometry-form'].handlers.submit({preventDefault() {}});
+    await settle();
+    assert.match(confirmMessage, /sostituira lo storico/);
+    assert.equal(calls.filter(call => call.type === 'PUT').length, 0, 'Manual override requires confirmation before replacing archive');
+    confirmImport = true;
+    nodes['#monthly-astrometry-form'].handlers.submit({preventDefault() {}});
+    await settle();
+    const manualArchiveOverride = calls.find(call => call.type === 'PUT');
+    assert.ok(manualArchiveOverride && !('history' in JSON.parse(manualArchiveOverride.data).data), 'Manual override explicitly returns to single-calibration mode');
     assert.ok(!JSON.stringify(calls).includes('prisma:prisma'), 'Browser receives no Grafana credentials');
     console.log('PASS: monthly/detection import confirmation, explicit fallback, station identity, CSRF/network errors and manual override');
 })().catch(error => { console.error(error); process.exitCode = 1; });
