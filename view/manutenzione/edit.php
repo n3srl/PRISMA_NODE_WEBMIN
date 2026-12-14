@@ -13,7 +13,7 @@
                     <div class="x_content">
                         <p><?= _('Aggiorna il sorgente del Webmin sul nodo dal ramo Git corrente.') ?></p>
                         <p class="text-warning">
-                            <?= _('Attenzione: prima dell aggiornamento vengono eliminati i file non tracciati e ignorati da Git nella cartella del sorgente, comprese eventuali configurazioni e file locali presenti al suo interno.') ?>
+                            <?= _('Attenzione: prima dell aggiornamento vengono scartate le modifiche locali ai file tracciati con git reset --hard HEAD ed eliminati i file non tracciati e ignorati da Git nella cartella del sorgente, comprese eventuali configurazioni e file locali presenti al suo interno.') ?>
                         </p>
                         <button id="btn-update-source" type="button" class="btn btn-warning" onclick="updateWebminSource()">
                             <i class="fa fa-refresh"></i> <?= _('Aggiorna sorgente Git') ?>

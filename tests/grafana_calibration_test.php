@@ -1,0 +1,94 @@
+<?php
+require_once __DIR__ . '/../lib/ft/V2/logic/MonthlyAstrometryLogic.php';
+require_once __DIR__ . '/../lib/ft/V2/logic/GrafanaCalibrationLogic.php';
+function verifyGrafana($condition, $message) {
+    if (!$condition) throw new RuntimeException($message);
+}
+function grafanaFixture($changes = array()) {
+    $values = array_merge(array('camera_code' => 'ITLO11', 'month_start' => '2026-11-01',
+        'star_count' => 11270, 'residual_az' => 25.81, 'residual_zd' => 42.56,
+        'model' => 'proj_rotz_exp1_asym',
+        'parameters_json' => '{"a0":5.87009,"xo":467.7314,"yo":643.479,"xz":467.3769,"yz":643.7733,"v":0.002892691,"s":0.003410467,"d":0.008662367,"j":0.0006572593,"phi":4.40044}'), $changes);
+    $frame = array('schema' => array('fields' => array()), 'data' => array('values' => array()));
+    // Field order deliberately differs from SELECT to verify name-based decoding.
+    foreach (array_reverse($values, true) as $key => $value) {
+        $frame['schema']['fields'][] = array('name' => $key);
+        $frame['data']['values'][] = array($value);
+    }
+    return array('results' => array('A' => array('status' => 200, 'frames' => array($frame))));
+}
+$path = tempnam(__DIR__, 'grafana_');
+if ($path === false) throw new RuntimeException('Cannot create config fixture');
+try {
+    $original = "# Station\r\nDATA_PATH = /freeture/OLD/\r\nSTATION_CODE = ITLO11 # station\r\nSITELAT = 45\r\n";
+    file_put_contents($path, $original);
+    verifyGrafana(MonthlyAstrometryLogic::stationCode($path) === 'ITLO11', 'Explicit code takes precedence over DATA_PATH');
+    foreach (array("DATA_PATH = /freeture/ITLO06/\n" => 'ITLO06', "  STATION_CODE = itlo11\n" => 'ITLO11') as $config => $code) {
+        file_put_contents($path, $config);
+        verifyGrafana(MonthlyAstrometryLogic::stationCode($path) === $code, 'Legacy path and normalized code');
+    }
+    foreach (array('', '# STATION_CODE = ITLO11', "STATION_CODE = DEFAULT\n", "DATA_PATH = /freeture/NO_NAME/\n") as $config) {
+        file_put_contents($path, $config);
+        try { MonthlyAstrometryLogic::stationCode($path); throw new LogicException('Missing station accepted'); }
+        catch (RuntimeException $expected) {}
+    }
+    file_put_contents($path, $original);
+    $query = GrafanaCalibrationLogic::query('ITLO11');
+    verifyGrafana(strpos($query['queries'][0]['rawSql'], "WHERE camera_code = 'ITLO11'") !== false, 'Station scoped query');
+    verifyGrafana(strpos($query['queries'][0]['rawSql'], 'ORDER BY month_start DESC LIMIT 1') !== false, 'Latest monthly solution');
+    try { GrafanaCalibrationLogic::query("ITLO11' OR true"); throw new LogicException('Unsafe code accepted'); }
+    catch (InvalidArgumentException $expected) {}
+
+    $calls = 0;
+    $fetch = function ($payload) use (&$calls) { $calls++; return grafanaFixture(); };
+    try { GrafanaCalibrationLogic::import($path, 'ITLO06', $fetch); throw new LogicException('Mismatched confirmation accepted'); }
+    catch (RuntimeException $expected) {}
+    verifyGrafana($calls === 0, 'No remote query after station identity changed');
+    $solution = GrafanaCalibrationLogic::import($path, 'ITLO11', $fetch);
+    verifyGrafana($solution === MonthlyAstrometryLogic::read($path), 'Import persisted');
+    verifyGrafana(strpos(file_get_contents($path), $original) === 0, 'Other configuration unchanged');
+    $solution['fits_rotate'] = 6;
+    MonthlyAstrometryLogic::save($path, $solution);
+    verifyGrafana(GrafanaCalibrationLogic::import($path, 'ITLO11', $fetch)['fits_rotate'] === 6, 'Saved local rotation preserved');
+
+    $failures = array(
+        array('results' => array('A' => array('status' => 200, 'frames' => array()))),
+        array('results' => array('A' => array('status' => 200, 'frames' => array(array('schema' => array('fields' => array()), 'data' => array('values' => array())))))),
+        array('results' => array('A' => array('status' => 500, 'error' => 'SQL error'))),
+        grafanaFixture(array('camera_code' => 'ITLO06')),
+        grafanaFixture(array('parameters_json' => '{}')),
+        grafanaFixture(array('parameters_json' => '{broken')),
+        grafanaFixture(array('month_start' => '2026-13-01')),
+        grafanaFixture(array('residual_az' => -1))
+    );
+    foreach ($failures as $response) {
+        $before = file_get_contents($path);
+        try {
+            GrafanaCalibrationLogic::import($path, 'ITLO11', function () use ($response) { return $response; });
+            throw new LogicException('Invalid remote solution accepted');
+        } catch (RuntimeException $expected) {}
+        verifyGrafana(file_get_contents($path) === $before, 'Remote error preserves existing calibration');
+    }
+    $before = file_get_contents($path);
+    try {
+        GrafanaCalibrationLogic::import($path, 'ITLO11', function () { throw new RuntimeException('Network timeout'); });
+        throw new LogicException('Transport failure accepted');
+    } catch (RuntimeException $expected) {}
+    verifyGrafana(file_get_contents($path) === $before, 'Network failure preserves calibration');
+
+    try {
+        GrafanaCalibrationLogic::import($path, 'ITLO11', function () use ($path) {
+            file_put_contents($path, "STATION_CODE = ITLO06\n");
+            return grafanaFixture();
+        });
+        throw new LogicException('Station changed during network request accepted');
+    } catch (RuntimeException $expected) {}
+    verifyGrafana(file_get_contents($path) === "STATION_CODE = ITLO06\n", 'Station rechecked inside write lock');
+    // Manual edits remain supported after an import, independent of station matching.
+    $solution['parameters']['a0'] = 0.123;
+    MonthlyAstrometryLogic::save($path, $solution);
+    verifyGrafana(MonthlyAstrometryLogic::read($path)['parameters']['a0'] === 0.123, 'Manual override remains available');
+    echo "PASS: station identity, latest query, import, rotation preservation, invalid responses, timeout, station changes and manual override\n";
+} finally {
+    unlink($path);
+}

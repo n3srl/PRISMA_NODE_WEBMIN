@@ -5,7 +5,7 @@
             <div class="clearfix"></div>
         </div>
         <div class="x_content">
-            <p><?= _('Inserisci la soluzione mensile della camera. I dati vengono conservati nel file di configurazione Freeture. I campi con * sono obbligatori.') ?></p>
+            <p><?= _('Inserisci la soluzione mensile della camera oppure importa da Grafana l ultima soluzione disponibile per il codice stazione salvato in Freeture. I dati vengono conservati nel file di configurazione Freeture e restano modificabili a mano. I campi con * sono obbligatori.') ?></p>
             <form id="monthly-astrometry-form" class="form-horizontal file-upload">
                 <?php
                 $astrometryFields = array(
@@ -40,6 +40,7 @@
                 <?php } ?>
                 <div class="clearfix"></div>
                 <p id="monthly-astrometry-status" role="status" aria-live="polite"></p>
+                <button id="monthly-astrometry-import" type="button" class="btn btn-info"><?= _('IMPORTA DA GRAFANA') ?></button>
                 <button id="monthly-astrometry-edit" type="button" class="btn btn-success btn-blue-success" disabled><?= _('MODIFICA') ?></button>
                 <button id="monthly-astrometry-save" type="submit" class="btn btn-success" style="display:none"><?= _('SALVA CALIBRAZIONE') ?></button>
                 <button id="monthly-astrometry-undo" type="button" class="btn btn-warning" style="display:none"><?= _('ANNULLA') ?></button>

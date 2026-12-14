@@ -45,6 +45,36 @@ $monthlyAstrometry = function (Request $request) {
 $app->GET('/freeturefinal/astrometry/monthly', $monthlyAstrometry);
 $app->PUT('/freeturefinal/astrometry/monthly', $monthlyAstrometry);
 
+$importGrafanaCalibration = function (Request $request) {
+    try {
+        CoreLogic::VerifyPerson();
+        if (CoreLogic::VerifyPermission() < 1) {
+            return new Response(json_encode(CoreLogic::GenerateErrorResponse('Permessi insufficienti.')), 403);
+        }
+        if ($request->getMethod() === 'POST') {
+            CoreLogic::CheckCSRF($request->get('token'));
+            $data = $request->get('data');
+            if (!is_array($data) || !isset($data['confirmed']) || $data['confirmed'] !== true ||
+                    !isset($data['camera_code']) || !is_string($data['camera_code'])) {
+                return new Response(json_encode(CoreLogic::GenerateErrorResponse('Confermare la sovrascrittura della calibrazione.')), 400);
+            }
+            $result = GrafanaCalibrationLogic::import(_FREETURE_, $data['camera_code']);
+        } else {
+            $result = array('camera_code' => MonthlyAstrometryLogic::stationCode(_FREETURE_));
+        }
+        return new Response(json_encode(CoreLogic::GenerateResponse(true, $result)), 200,
+            array('Content-Type' => 'application/json', 'Cache-Control' => 'no-store'));
+    } catch (ApiException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->message)), 403);
+    } catch (InvalidArgumentException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->getMessage())), 400);
+    } catch (RuntimeException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->getMessage())), 502);
+    }
+};
+$app->GET('/freeturefinal/astrometry/grafana', $importGrafanaCalibration);
+$app->POST('/freeturefinal/astrometry/grafana', $importGrafanaCalibration);
+
 $mediaOverlays = function (Request $request) {
     try {
         CoreLogic::VerifyPerson();

@@ -88,7 +88,32 @@ class MonthlyAstrometryLogic {
         }
     }
 
-    public static function save($path, $data) {
+    /** Read the station identity, never the editable calibration camera field. */
+    public static function stationCode($path) {
+        $contents = @file_get_contents($path);
+        if ($contents === false) throw new RuntimeException('Impossibile leggere la configurazione Freeture.');
+        return self::stationCodeFromContents($contents);
+    }
+
+    private static function stationCodeFromContents($contents) {
+        $settings = array();
+        foreach (preg_split('/\r?\n/', $contents) as $line) {
+            if (preg_match('/^\s*(STATION_CODE|DATA_PATH)\s*=\s*([^#]*)/', $line, $match)) {
+                $settings[$match[1]] = trim($match[2]);
+            }
+        }
+        $code = isset($settings['STATION_CODE']) ? $settings['STATION_CODE'] : '';
+        if ($code === '' && !empty($settings['DATA_PATH'])) {
+            $code = basename(rtrim($settings['DATA_PATH'], '/'));
+        }
+        $code = strtoupper($code);
+        if (!preg_match('/^[A-Z0-9_-]{1,128}$/D', $code) || in_array($code, array('DEFAULT', 'NO_NAME'))) {
+            throw new RuntimeException('Impostare e salvare il codice stazione nella configurazione Freeture prima di importare la calibrazione.');
+        }
+        return $code;
+    }
+
+    public static function save($path, $data, $expectedStationCode = null) {
         $data = self::validate($data);
         $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
         if ($json === false) {
@@ -106,6 +131,9 @@ class MonthlyAstrometryLogic {
             $contents = stream_get_contents($handle);
             if ($contents === false) {
                 throw new RuntimeException('Lettura della configurazione non riuscita.');
+            }
+            if ($expectedStationCode !== null && self::stationCodeFromContents($contents) !== $expectedStationCode) {
+                throw new RuntimeException('Il codice stazione e cambiato durante l importazione. Riprovare.');
             }
             $newline = strpos($contents, "\r\n") !== false ? "\r\n" : "\n";
             $updated = preg_replace(self::PATTERN, '', $contents);

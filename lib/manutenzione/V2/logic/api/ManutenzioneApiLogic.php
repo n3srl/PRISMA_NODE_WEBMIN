@@ -52,7 +52,7 @@ class ManutenzioneApiLogic {
             }
             CoreLogic::CheckCSRF($request->get('token'));
             if ($request->get('confirmed') !== true) {
-                return CoreLogic::GenerateErrorResponse('Confermare la rimozione dei file non tracciati e ignorati da Git.');
+                return CoreLogic::GenerateErrorResponse('Confermare lo scarto delle modifiche locali e la rimozione dei file non tracciati e ignorati da Git.');
             }
             if (!function_exists('ssh2_connect')) {
                 return CoreLogic::GenerateErrorResponse('Il collegamento SSH non e disponibile nel container web.');

@@ -58,6 +58,45 @@ $(function () {
         status(_('Modifiche annullate.'));
     });
 
+    $('#monthly-astrometry-import').on('click', function () {
+        var inputsWereDisabled = form.find('input').first().prop('disabled');
+        form.find('button, input').prop('disabled', true);
+        status(_('Lettura del codice stazione da Freeture...'));
+        var imported = false;
+        $.ajax({url: '/lib/ft/V2/freeturefinal/astrometry/grafana', dataType: 'json'}).then(function (response) {
+            if (!response.result) {
+                status(response.message || _('Impossibile leggere il codice stazione.'), true);
+                return null;
+            }
+            var cameraCode = response.data.camera_code;
+            if (!window.confirm(_('Importare da Grafana l ultima calibrazione mensile per la stazione ') + cameraCode +
+                    '?\n\n' + _('I valori della calibrazione salvata e le modifiche manuali non salvate saranno sovrascritti. La nuova calibrazione verra salvata subito nel file di configurazione Freeture. La rotazione FITS gia salvata viene mantenuta.'))) {
+                status(_('Importazione annullata.'));
+                return null;
+            }
+            status(_('Recupero e salvataggio della calibrazione da Grafana...'));
+            return $.ajax({url: '/lib/core/v1/csfr', dataType: 'json'}).then(function (csrf) {
+                return $.ajax({url: '/lib/ft/V2/freeturefinal/astrometry/grafana', type: 'POST',
+                    contentType: 'application/json', dataType: 'json', timeout: 35000,
+                    data: JSON.stringify({token: csrf.data.token, data: {confirmed: true, camera_code: cameraCode}})});
+            });
+        }).done(function (response) {
+            if (!response) return;
+            if (!response.result) { status(response.message, true); return; }
+            saved = response.data;
+            populate(saved);
+            editing(false);
+            imported = true;
+            status(_('Calibrazione importata e salvata per ') + saved.camera_code + ' (' + saved.month_start.slice(0, 7) + ').');
+        }).fail(function (error) {
+            if (error instanceof Error) status(error.message, true);
+            else failed(error);
+        }).always(function () {
+            form.find('button').prop('disabled', false);
+            if (!imported) form.find('input').prop('disabled', inputsWereDisabled);
+        });
+    });
+
     form.on('submit', function (event) {
         event.preventDefault();
         if (!form[0].checkValidity()) {

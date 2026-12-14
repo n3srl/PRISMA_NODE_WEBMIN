@@ -16,7 +16,7 @@ $(document).ready(function () {
 function updateWebminSource() {
     var $button = $('#btn-update-source');
     if ($button.prop('disabled')) return;
-    if (!confirm(_('Aggiornare il Webmin in /prismadata/orma-src sull host?\n\nDopo i controlli Git verranno eseguiti git clean -fdx e un aggiornamento fast-forward. I file non tracciati e ignorati da Git saranno eliminati, comprese eventuali configurazioni locali nella cartella del sorgente.'))) {
+    if (!confirm(_('Aggiornare il Webmin in /prismadata/orma-src sull host?\n\nDopo i controlli Git verranno eseguiti git reset --hard HEAD, git clean -fdx e un aggiornamento fast-forward. Le modifiche locali ai file tracciati saranno scartate. I file non tracciati e ignorati da Git saranno eliminati, comprese eventuali configurazioni locali nella cartella del sorgente.'))) {
         return;
     }
     $button.prop('disabled', true);

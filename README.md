@@ -1,5 +1,19 @@
 # PRISMA_NODE_WEBMIN
 
+## Monthly calibration import
+
+In Station, **IMPORTA DA GRAFANA** imports and saves the latest monthly solution
+after overwrite confirmation. The station code comes from Freeture's
+`STATION_CODE` (or `DATA_PATH` for older configurations). Manual editing remains
+available; the locally saved FITS rotation is preserved during import.
+
+The PHP server queries `http://monitoring.prisma.inaf:3000` using the station's
+Grafana account. Server environment overrides are `WEBMIN_GRAFANA_URL`,
+`WEBMIN_GRAFANA_USER`, `WEBMIN_GRAFANA_PASSWORD` and
+`WEBMIN_GRAFANA_DATASOURCE_UID`. Credentials are never sent to the browser or
+saved in the calibration. Missing or invalid remote data leaves the saved
+calibration unchanged.
+
 Ultima immagine Home, incluse le acquisizioni schedulate:
 [comportamento e test](docs/home-last-image.md).
 

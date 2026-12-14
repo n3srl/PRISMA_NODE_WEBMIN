@@ -8,13 +8,14 @@ repo=$(pwd -P)
 top=$(git rev-parse --show-toplevel)
 top=$(cd "$top" && pwd -P)
 test "$repo" = "$top" || { echo 'Il percorso non e la radice del repository: operazione annullata.'; exit 1; }
-test -z "$(git status --porcelain --untracked-files=no)" || { echo 'Modifiche tracciate presenti: aggiornamento annullato.'; exit 1; }
 git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15'
 printf '%s\n' '>>> git fetch'
 git fetch
 git merge-base --is-ancestor HEAD '@{upstream}' || { echo 'Aggiornamento non fast-forward: operazione annullata.'; exit 1; }
+printf '%s\n' '>>> git reset --hard HEAD'
+git reset --hard HEAD
 printf '%s\n' '>>> git clean -fdx'
 git clean -fdx
 printf '%s\n' '>>> git merge --ff-only @{upstream}'

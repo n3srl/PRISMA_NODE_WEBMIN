@@ -67,13 +67,9 @@ try {
     mkdir($checkout . '/ignored');
     file_put_contents($checkout . '/ignored/local.cfg', 'local');
     file_put_contents($checkout . '/version.txt', 'dirty tracked data');
-    verifyUpdate($run()[0] !== 0, 'Dirty tracked file rejected');
-    verifyUpdate(file_exists($checkout . '/untracked.txt') && file_exists($checkout . '/ignored/local.cfg'), 'No cleanup on dirty checkout');
-    verifyUpdate(file_get_contents($checkout . '/version.txt') === 'dirty tracked data', 'Tracked edit preserved');
-    gitUpdateTest($checkout, array('checkout', '--', 'version.txt'));
-
     gitUpdateTest($checkout, array('remote', 'set-url', 'origin', $root . '/nonexistent.git'));
     verifyUpdate($run()[0] !== 0 && file_exists($checkout . '/untracked.txt'), 'Fetch failure preserves local files');
+    verifyUpdate(file_get_contents($checkout . '/version.txt') === 'dirty tracked data', 'Fetch failure does not reset tracked changes');
     gitUpdateTest($checkout, array('remote', 'set-url', 'origin', $remote));
     mkdir($checkout . '/nested');
     $wrongRoot = WebminSourceUpdate::script(str_replace('\\', '/', $checkout . '/nested'));
@@ -85,6 +81,12 @@ try {
     verifyUpdate(gitUpdateTest($checkout, array('rev-parse', 'HEAD')) === $target, 'Expected version installed');
     verifyUpdate(!file_exists($checkout . '/untracked.txt') && !file_exists($checkout . '/ignored'), 'Confirmed cleanup removes ignored and untracked files');
     verifyUpdate(file_get_contents($checkout . '/version.txt') === 'two', 'Tracked files updated');
+    file_put_contents($checkout . '/version.txt', 'dirty tracked data');
+    gitUpdateTest($checkout, array('add', 'version.txt'));
+    $dirtyResult = $run();
+    verifyUpdate($dirtyResult[0] === 0, 'Staged local edits are reset');
+    verifyUpdate(file_get_contents($checkout . '/version.txt') === 'two', 'Reset restores tracked contents');
+    verifyUpdate(strpos($dirtyResult[1], '>>> git reset --hard HEAD') !== false, 'Reset is visible in update output');
     verifyUpdate($run()[0] === 0, 'Already current succeeds');
 
     // A local commit creates divergence; rejected before cleanup, without reset.
