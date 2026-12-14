@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../../service/FitsPreviewConverter.php';
 
 /**
  *
@@ -210,7 +211,11 @@ class DetectionApiLogic {
             $enable_preview = $_GET['enablePreview'] === 'true' ? true : false;
             $directory = _FREETURE_DATA_ . self::getStationCode() . "/" . $day_dir . "/events/*";
             $iTotal = self::getDirectoryFilesCount($directory);
-            $reply = self::getDetectionsFiles($iDisplayStart, $iDisplayStart + $iDisplayLength - 1, $day_dir, $enable_preview);
+            try {
+                $reply = self::getDetectionsFiles($iDisplayStart, $iDisplayStart + $iDisplayLength - 1, $day_dir, $enable_preview);
+            } catch (ApiException $error) {
+                return FitsPreviewConverter::datatableError($error);
+            }
 			if (!empty($reply)){
 				$test = $reply[0];
 				if (empty($test)) {
@@ -480,13 +485,9 @@ class DetectionApiLogic {
         return $detection_name_path . ".zip";
     }
 
-    // Kill any active video process
+    // Cooperative cancellation must never kill converters owned by other requests.
     public static function cancelVideos() {
         $_SESSION['cancel_video'] = true;
-        shell_exec("killall fitspng");
-        shell_exec("killall ffmpeg");
-        $frames_dir = _WEBROOTDIR_ . "tmp-media/tmp-video/";
-        shell_exec("rm -r $frames_dir");
         return true;
     }
 
@@ -717,41 +718,14 @@ class DetectionApiLogic {
 
     // Process capture fit file, apply watermark and convert image to base64, create video
     public static function processDetection($detection, $data_dir) {
-
-        // Path strcuture: /freeture/STATION_NAME/STATION_NAME_DAY/events/STATION_NAME_DAY_HOUR/*.fit
-        $tmp_png_dir = _WEBROOTDIR_ . "tmp-media/";
-        $logo_path = _WEBROOTDIR_ . "img/watermark.png";
-        $fits = glob($data_dir . "/" . $detection . "/*.fit");
-        $fit_path = $fits[0];
-        $exp_fit = explode("/", $fits[0]);
-
-        // Convert fit to png
-        $png_name_tmp = str_replace(".fit", "-tmp.png", $exp_fit[6]);
-        $png_path_tmp = $tmp_png_dir . $png_name_tmp;
-        shell_exec("fitspng -o $png_path_tmp $fit_path");
-
-        // Apply watermark
-        $png_name = str_replace(".fit", ".png", $exp_fit[6]);
-        $png_path = $tmp_png_dir . $png_name;
-        shell_exec("composite -gravity SouthEast $logo_path $png_path_tmp $png_path");
-
-        $gemap_path = $data_dir . "/" . $detection . "/GeMap.bmp";
-        $dirmap_path = $data_dir . "/" . $detection . "/DirMap.bmp";
-
-        
-        //apply file name fo image
-        $stamp = str_replace(".png","",$png_name);
-        $named_png_name = "named_".$png_name;
-        $png_named_path = $tmp_png_dir .$named_png_name;
-        shell_exec("convert $png_path -gravity NorthWest -pointsize 22 -fill white -annotate 0 \"$stamp\" $png_named_path");
-              
-        
-        $preview_base64 = self::encodeDetection($png_named_path);
-        $gemap_base64 = self::encodeDetection($gemap_path, "bmp");
-        $dirmap_base64 = self::encodeDetection($dirmap_path, "bmp");
-
-        shell_exec("rm " . $tmp_png_dir . "*.png");
-        return array($preview_base64, $dirmap_base64, $gemap_base64);
+        $directory = $data_dir . "/" . $detection;
+        $fits = glob($directory . "/*.fit");
+        if (!$fits) {
+            throw new ApiException(ApiException::$Generic, "Anteprima FITS: no detection FITS found");
+        }
+        $preview = FitsPreviewConverter::preview($fits[0]);
+        return array($preview, self::encodeDetection($directory . "/DirMap.bmp", "bmp"),
+            self::encodeDetection($directory . "/GeMap.bmp", "bmp"));
     }
 
     // Convert media to base64 (default png)
@@ -766,38 +740,31 @@ class DetectionApiLogic {
 
     // Make video of passed detection
     public static function makeVideo($detection_dir, $video_name) {
-
         $media_dir = _WEBROOTDIR_ . "tmp-media/";
-        $frames_dir = $media_dir . "tmp-video/";
-        $logo_path = _WEBROOTDIR_ . "img/watermark.png";
-        mkdir($frames_dir);
-
-        // Convert each frame to png
-        $frames = @scandir($detection_dir . "fits2D", SCANDIR_SORT_ASCENDING); // @: suppress warning and leave js response OK
-        if(!$frames) {
-            throw new ApiException(ApiException::$Generic, "Impossibile generare il video, scandir() => error $detection_dir");
+        $converter = new FitsPreviewConverter($media_dir);
+        $workspace = $converter->createWorkspace();
+        try {
+            $frames = glob($detection_dir . "fits2D/*.fit");
+            if (!$frames) {
+                throw new ApiException(ApiException::$Generic, "No FITS frames for detection video");
+            }
+            sort($frames, SORT_STRING);
+            foreach ($frames as $index => $frame) {
+                if (!empty($_SESSION['cancel_video'])) return;
+                $converter->convertToPng($frame, $workspace . sprintf('/frame-%08d.png', $index));
+            }
+            $temporary_video = $workspace . '/video.mkv';
+            $converter->runCommand(array('ffmpeg', '-y', '-i', $workspace . '/frame-%08d.png',
+                '-i', _WEBROOTDIR_ . 'img/watermark.png', '-filter_complex',
+                'overlay=W-w-5:H-h-5', $temporary_video), $workspace);
+            if (!is_file($temporary_video) || filesize($temporary_video) === 0
+                || !rename($temporary_video, $media_dir . basename($video_name) . '.mkv')) {
+                throw new ApiException(ApiException::$Generic, 'Cannot save detection video');
+            }
+            return basename($video_name) . '.mkv';
+        } finally {
+            $converter->removeWorkspace($workspace);
         }
-        foreach ($frames as $frame) {
-            if ($_SESSION['cancel_video']) {
-                return;
-            }
-            if ('.' === $frame) {
-                continue;
-            }
-            if ('..' === $frame) {
-                continue;
-            }
-            $frame_png = str_replace(".fit", ".png", $frame);
-            $frame_path = $detection_dir . "fits2D/" . $frame;
-            shell_exec("fitspng -o " . $frames_dir . $frame_png . " " . $frame_path);
-        }
-        $video_path = $media_dir . $video_name . ".mkv";
-        $video_path_tmp = $media_dir . $video_name . "_tmp.mkv";
-        shell_exec("cat " . $frames_dir . "*.png | ffmpeg -f image2pipe -i - $video_path_tmp");
-        shell_exec("ffmpeg -i $video_path_tmp -i $logo_path -filter_complex 'overlay=W-w-5:H-h-5' $video_path");
-        shell_exec("rm -r $frames_dir");
-        shell_exec("rm $video_path_tmp");
-        return $video_name . ".mkv";
     }
 
     // Count number of files in 2-level directories

@@ -1,1 +1,70 @@
 # PRISMA_NODE_WEBMIN
+
+## Anteprime FITS
+
+`service/FitsPreviewConverter.php` gestisce le anteprime di Scheduled, Capture,
+Stack e Detection, inclusi i fotogrammi dei video. Dipendenze runtime: PHP >= 7.4
+con `proc_open` abilitato, `fitspng 1.4`, ImageMagick (`composite`, `convert`) e,
+per i video, il gia previsto `ffmpeg`. Non servono Python, astropy o estensioni FITS
+per PHP. `tmp-media/` deve essere scrivibile dall'utente del server web.
+
+Su immagini uniformi o con distribuzione degenere, fitspng puo stimare `sense=0`:
+il tone mapping divide per zero e puo produrre una PNG nera pur terminando con
+successo. Il convertitore esegue `fitspng -v`, controlla codice di uscita e PNG,
+e mantiene l'autocontrasto originale quando `thresh` e `sense` sono finiti e il
+divisore e positivo. Se i parametri mancano o sono invalidi, usa
+`-f linear -fl 0,<riferimento fisico>` (il secondo parametro e un divisore,
+non l'estremo superiore di un intervallo generico).
+
+Il riferimento e `SATURATE`, poi `DATAMAX`, se numerici, positivi e rappresentabili
+dal convertitore. Questi valori sono gia in unita fisiche: non si applica BZERO
+una seconda volta. Senza riferimenti validi, per i formati interi si usa il massimo
+rappresentabile trasformato da `BZERO + BSCALE * valore_memorizzato` (BZERO e BSCALE
+mancanti valgono rispettivamente 0 e 1). Questo e un limite di memorizzazione,
+non una stima della profondita del sensore: senza SATURATE non si puo ricostruire
+il massimo nominale MONO12 dal solo BITPIX=16. Per FITS floating point privi di
+riferimento si usa `max(1, mediana)`; se neppure questo e determinabile si segnala
+un errore. I pixel fisici continuano a essere letti e scalati da CFITSIO/fitspng.
+
+Il nero fisico resta zero. Per ITLO11 il riferimento e 4095: un'immagine uniforme
+a 4094 diventa bianca. Un livello fisico al 50% produce circa 188/255 nella PNG,
+perche fitspng applica anche la codifica sRGB. BITPIX=8 usa esplicitamente la scala
+fisica: fitspng 1.4 salta la stima automatica su quel formato e il divisore predefinito
+unitario altrimenti taglierebbe al bianco anche valori intermedi.
+
+Ogni operazione possiede una directory temporanea casuale, eliminata in `finally`.
+Anche `itt.dat`, scritto da `fitspng -v` nella directory corrente, resta in quella
+directory. I comandi ricevono array di argomenti senza shell. Watermark e nome
+del FITS restano nell'anteprima. Gli errori iniziano con `Anteprima FITS:`, i dettagli
+del convertitore vanno nel log PHP; le liste DataTables restituiscono `sError`
+con righe vuote, senza riciclare PNG precedenti. I video usano fotogrammi numerati
+e temporanei per richiesta; la cancellazione e cooperativa tra fotogrammi e non
+esegue `killall` su convertitori di altre richieste.
+
+### Verifica
+
+```sh
+php tests/fits_preview_test.php
+php tests/monthly_astrometry_test.php
+```
+
+La suite FITS genera fixture temporanee e verifica i pixel PNG per immagini nere,
+quasi sature, intermedie, notturne e non uniformi con normalizzazione degenere;
+copre BITPIX 8/16/32/64/-32/-64, BZERO, BSCALE anche negativo, metadati mancanti
+o invalidi, errori dei tre convertitori, input inesistenti/troncati/non FITS,
+watermark, nome file, argomenti con spazi e metacaratteri, quattro richieste
+contemporanee e pulizia dei soli temporanei posseduti. Gli hash delle fixture
+confermano che gli originali non cambiano.
+
+Opzioni per verifiche aggiuntive, senza modificare i file indicati:
+
+```sh
+# Copia locale del caso ITLO11 specifico: verifica 1324x1324 e tutti i pixel a 255.
+FITS_PREVIEW_SAMPLE=/percorso/ITLO11_20261214T101145.660_UT-0.fit php tests/fits_preview_test.php
+# Richiede fitspng e ffmpeg nel PATH: genera e decodifica un video di tre fotogrammi.
+FITS_PREVIEW_TEST_VIDEO=1 php tests/fits_preview_test.php
+```
+
+Per test con eseguibili fuori dal PATH usare `FITSPNG_BINARY`; per ImageMagick 7
+su Windows impostare `IMAGEMAGICK_BINARY` al percorso di `magick.exe`. Queste
+variabili sono opzioni della suite di test, non della configurazione della camera.

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../../service/FitsPreviewConverter.php';
 require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 
 /**
@@ -427,7 +428,11 @@ class ScheduledApiLogic {
             $enable_preview = $_GET['enablePreview'] === 'true' ? true : false;
 
             $iTotal = count(self::collectScheduledFiles($day_dir));
-            $reply = self::getScheduledFiles($iDisplayStart, $iDisplayStart + $iDisplayLength - 1, $day_dir, $enable_preview);
+            try {
+                $reply = self::getScheduledFiles($iDisplayStart, $iDisplayStart + $iDisplayLength - 1, $day_dir, $enable_preview);
+            } catch (ApiException $error) {
+                return FitsPreviewConverter::datatableError($error);
+            }
 
             if ($iDisplayLength > 0 && $iDisplayStart >= $iDisplayLength) {
                 $pageNumber = intdiv($iDisplayStart, $iDisplayLength);
@@ -647,30 +652,7 @@ class ScheduledApiLogic {
 
     // Process scheduled fit file, apply watermark and convert image to base64
     public static function processScheduled($file, $data_dir) {
-        $png_dir = _WEBROOTDIR_ . "tmp-media/";
-        $logo_path = _WEBROOTDIR_ . "img/watermark.png";
-
-        // Convert fit to png by Fitspng, save in webroot temporary directory
-        $png_name_tmp = str_replace(".fit", "-tmp.png", $file);
-        $png_path_tmp = $png_dir . $png_name_tmp;
-        $fit_path = $data_dir . "/" . $file;
-        shell_exec("fitspng -o $png_path_tmp $fit_path");
-
-        // Apply watermark by Imagemagick
-        $png_name = str_replace(".fit", ".png", $file);
-        $png_path = $png_dir . $png_name;
-        shell_exec("composite -gravity SouthEast $logo_path $png_path_tmp $png_path");
-
-        //apply file name fo image
-        $stamp = str_replace(".png","",$png_name);
-        $named_png_name = "named_".$png_name;
-        $png_named_path = $png_dir .$named_png_name;
-
-        shell_exec("convert $png_path -gravity NorthWest -pointsize 22 -fill white -annotate 0 \"$stamp\" $png_named_path");
-
-        $base64 = self::encodeScheduled($png_named_path);
-        shell_exec("rm " . $png_dir . "*.png"); // Clean temporary png files
-        return $base64;
+        return FitsPreviewConverter::preview($data_dir . "/" . $file);
     }
 
     // Get scheduled acquisitions data given starting and ending index and the day directory.
