@@ -494,58 +494,66 @@ $(document).ready(function () {
     setInterval(refreshCameraTemperature, 20000);
 });
 
-// Last image (stack vs capture) ----------------------------------------------
+// Last image (stack, capture or scheduled acquisition) -----------------------
 
-var lastImageState = { stackDone: false, captureDone: false, stack: null, capture: null };
+var lastImageState = { stackDone: false, captureDone: false, scheduledDone: false, stack: null, capture: null, scheduled: null };
 
 function loadLastImage() {
-    lastImageState.stackDone = false;
-    lastImageState.captureDone = false;
-    lastImageState.stack = null;
-    lastImageState.capture = null;
+    lastImageState = { stackDone: false, captureDone: false, scheduledDone: false, stack: null, capture: null, scheduled: null };
+    requestLastImage('stack', '/lib/stack/V2/stack/preview/laststack', lastImageState);
+    requestLastImage('capture', '/lib/capture/V2/capture/preview/lastcapture', lastImageState);
+    requestLastImage('scheduled', '/lib/scheduled/V2/scheduled/preview/lastscheduled', lastImageState);
+}
 
-    $.get('/lib/stack/V2/stack/preview/laststack')
-        .done(function (json) { lastImageState.stack = parseLastImageResp(json); })
-        .fail(function () { lastImageState.stack = null; })
-        .always(function () { lastImageState.stackDone = true; renderLastImage(); });
-
-    $.get('/lib/capture/V2/capture/preview/lastcapture')
-        .done(function (json) { lastImageState.capture = parseLastImageResp(json); })
-        .fail(function () { lastImageState.capture = null; })
-        .always(function () { lastImageState.captureDone = true; renderLastImage(); });
+function requestLastImage(source, url, state) {
+    $.ajax({url: url, dataType: 'json', timeout: 30000})
+        .done(function (json) { state[source] = parseLastImageResp(json); })
+        .fail(function () { state[source] = null; })
+        .always(function () {
+            state[source + 'Done'] = true;
+            // A response from a previous refresh must not replace the new image.
+            if (state === lastImageState) renderLastImage();
+        });
 }
 
 function parseLastImageResp(json) {
     try {
         var parsed = (typeof json === 'string') ? JSON.parse(json) : json;
-        return parsed && parsed.data ? parsed.data : null;
+        return parsed && parsed.result === true && Array.isArray(parsed.data) ? parsed.data : null;
     } catch (e) { return null; }
 }
 
 // Build a sortable "YYYY-MM-DD HH:MM:SS" key from the [_, "day:N", "hour", ...] tuple.
 function lastImageTimestamp(data) {
-    if (!data || !data[1] || !data[2]) return null;
+    if (!data || typeof data[1] !== 'string' || typeof data[2] !== 'string'
+        || typeof data[3] !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(data[3])) return null;
     var day = String(data[1]).split(':')[0];
-    return day + ' ' + data[2];
+    var key = day + 'T' + data[2] + 'Z';
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(key)) return null;
+    var time = new Date(key);
+    return !isNaN(time.getTime()) && time.toISOString().slice(0, 19) + 'Z' === key ? key : null;
 }
 
 function renderLastImage() {
-    if (!lastImageState.stackDone || !lastImageState.captureDone) {
-        return; // wait for both
+    if (!lastImageState.stackDone || !lastImageState.captureDone || !lastImageState.scheduledDone) {
+        return; // wait for all sources, including failed requests
     }
-    var sTs = lastImageTimestamp(lastImageState.stack);
-    var cTs = lastImageTimestamp(lastImageState.capture);
 
     var pick = null;
     var label = '';
-    if (sTs && cTs) {
-        if (sTs >= cTs) { pick = lastImageState.stack;   label = 'Stack'; }
-        else            { pick = lastImageState.capture; label = 'Capture'; }
-    } else if (sTs) {
-        pick = lastImageState.stack;   label = 'Stack';
-    } else if (cTs) {
-        pick = lastImageState.capture; label = 'Capture';
-    }
+    var newestTimestamp = null;
+    [
+        { data: lastImageState.stack, label: 'Stack' },
+        { data: lastImageState.capture, label: 'Capture' },
+        { data: lastImageState.scheduled, label: _('Acquisizione schedulata') }
+    ].forEach(function (source) {
+        var timestamp = lastImageTimestamp(source.data);
+        if (timestamp && (!newestTimestamp || timestamp > newestTimestamp)) {
+            newestTimestamp = timestamp;
+            pick = source.data;
+            label = source.label;
+        }
+    });
 
     if (!pick) {
         $('#last-image-description').html(_('Nessuna immagine disponibile'));
