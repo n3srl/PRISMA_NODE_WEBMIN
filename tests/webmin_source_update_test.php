@@ -44,6 +44,18 @@ mkdir($root);
 $root = realpath($root);
 $sh = getenv('SH_BINARY') ?: (PHP_OS_FAMILY === 'Windows' ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh');
 try {
+    // Docker is isolated: these tests exercise real Git without touching any node.
+    $bin = $root . '/bin';
+    mkdir($bin);
+    $dockerLog = $root . '/docker.log';
+    $dockerFailure = $root . '/docker.fail';
+    $dockerStub = "#!/bin/sh\n" .
+        'printf \'%s\n\' "$*" >> ' . escapeshellarg(str_replace('\\', '/', $dockerLog)) . "\n" .
+        'test ! -f ' . escapeshellarg(str_replace('\\', '/', $dockerFailure)) . " || { echo 'Docker permission repair failed'; exit 1; }\n";
+    file_put_contents($bin . '/docker', $dockerStub);
+    chmod($bin . '/docker', 0755);
+    $originalPath = getenv('PATH');
+    putenv('PATH=' . $bin . PATH_SEPARATOR . $originalPath);
     $remote = $root . '/remote.git';
     $publisher = $root . '/publisher';
     $checkout = $root . '/host source';
@@ -69,6 +81,7 @@ try {
     file_put_contents($checkout . '/version.txt', 'dirty tracked data');
     gitUpdateTest($checkout, array('remote', 'set-url', 'origin', $root . '/nonexistent.git'));
     verifyUpdate($run()[0] !== 0 && file_exists($checkout . '/untracked.txt'), 'Fetch failure preserves local files');
+    verifyUpdate(!file_exists($dockerLog), 'No permission repair after failed fetch');
     verifyUpdate(file_get_contents($checkout . '/version.txt') === 'dirty tracked data', 'Fetch failure does not reset tracked changes');
     gitUpdateTest($checkout, array('remote', 'set-url', 'origin', $remote));
     mkdir($checkout . '/nested');
@@ -81,6 +94,12 @@ try {
     verifyUpdate(gitUpdateTest($checkout, array('rev-parse', 'HEAD')) === $target, 'Expected version installed');
     verifyUpdate(!file_exists($checkout . '/untracked.txt') && !file_exists($checkout . '/ignored'), 'Confirmed cleanup removes ignored and untracked files');
     verifyUpdate(file_get_contents($checkout . '/version.txt') === 'two', 'Tracked files updated');
+    $dockerCall = file_get_contents($dockerLog);
+    verifyUpdate(strpos($dockerCall, 'exec --user 0 prisma-orma sh -c') !== false, 'Repair runs as root in the web container');
+    verifyUpdate(strpos($dockerCall, 'chown "$web_user:$web_group" "$file"') !== false &&
+        strpos($dockerCall, 'chmod 0644 "$file"') !== false, 'Repair restores only media file ownership and mode');
+    verifyUpdate(strpos($dockerCall, '/etc/apache2/envvars') !== false &&
+        strpos($dockerCall, "su -s /bin/sh") !== false, 'Apache identity and actual writer access are checked');
     file_put_contents($checkout . '/version.txt', 'dirty tracked data');
     gitUpdateTest($checkout, array('add', 'version.txt'));
     $dirtyResult = $run();
@@ -88,6 +107,12 @@ try {
     verifyUpdate(file_get_contents($checkout . '/version.txt') === 'two', 'Reset restores tracked contents');
     verifyUpdate(strpos($dirtyResult[1], '>>> git reset --hard HEAD') !== false, 'Reset is visible in update output');
     verifyUpdate($run()[0] === 0, 'Already current succeeds');
+    file_put_contents($dockerFailure, 'fail');
+    $failedPermissions = $run();
+    verifyUpdate($failedPermissions[0] !== 0 && strpos($failedPermissions[1], 'Docker permission repair failed') !== false,
+        'Permission repair errors must fail the update and preserve diagnostic output');
+    unlink($dockerFailure);
+    $beforeDivergence = file_get_contents($dockerLog);
 
     // A local commit creates divergence; rejected before cleanup, without reset.
     gitUpdateTest($checkout, array('reset', '--hard', $initial));
@@ -99,7 +124,9 @@ try {
     verifyUpdate(gitUpdateTest($checkout, array('rev-parse', 'HEAD')) === $local && file_exists($checkout . '/untracked.txt'), 'Divergent branch and files preserved');
     gitUpdateTest($checkout, array('branch', '--unset-upstream'));
     verifyUpdate($run()[0] !== 0 && file_exists($checkout . '/untracked.txt'), 'Missing upstream rejected before cleanup');
-    echo "PASS: real Git fast-forward, dirty files, failed fetch, wrong root, divergence, missing upstream, cleanup and exit markers\n";
+    verifyUpdate(file_get_contents($dockerLog) === $beforeDivergence, 'No permission repair after divergent branch or missing upstream');
+    echo "PASS: real Git update, reset, cleanup, permission repair, Docker failure, divergence, upstream and exit markers\n";
 } finally {
+    if (isset($originalPath)) putenv('PATH=' . $originalPath);
     removeUpdateFixtures($root, $root);
 }

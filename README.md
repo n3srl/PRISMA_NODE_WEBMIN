@@ -19,6 +19,14 @@ retries using VPN IP `10.8.0.3`, keeping the original HTTP Host header. An
 explicit `WEBMIN_GRAFANA_IP` overrides this fallback (also for a custom URL).
 Authentication, TLS and connection failures do not trigger a DNS fallback.
 
+## Source updates and media settings permissions
+
+After the Git reset, cleanup and fast-forward update, Webmin restores ownership
+of `/var/www/html/info-media/info_media.json` to Apache's user/group inside
+`prisma-orma` (from `/etc/apache2/envvars`, default `www-data:www-data`), sets
+mode `0644`, and verifies read/write access as that user. The update reports an
+error if this repair fails. It does not recursively change source permissions.
+
 Ultima immagine Home, incluse le acquisizioni schedulate:
 [comportamento e test](docs/home-last-image.md).
 
