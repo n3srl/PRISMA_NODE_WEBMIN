@@ -104,6 +104,25 @@ try {
     skyAssert(FitsPreviewOverlay::forSource($header, 'ITMO01_20261213T000000_UT.fit', $preferences, $config) === '', 'No catalog from another station calibration');
     skyAssert(hash_file('sha256', $config) === $hash, 'Rendering never changes calibration');
     skyAssert(hash_file('sha256', $fits) === $fitsHash, 'Original FITS bytes never changed by annotations');
+    // Historical capture: both monthly and explicitly referenced newer solutions apply.
+    file_put_contents($preferences, json_encode($all));
+    $historical = $header; $historical['DATE-OBS'] = '2026-09-21T23:07:04Z';
+    $historicalTime = FitsPreviewOverlay::observationTime($historical, $fits);
+    $expectedHistorical = $drawing->svg($all, $historical, $historicalTime);
+    skyAssert($expectedHistorical !== '' && $expectedHistorical !== $sourceSvg, 'Sky positions change with the historical FITS date');
+    foreach (array(false, true) as $referenced) {
+        $newer = $solution; $newer['month_start'] = '2027-01-01';
+        if ($referenced) {
+            $newer['solution_reference'] = 'ITLO06_20270115';
+            $newer['solution_date'] = '2027-01-15';
+        }
+        MonthlyAstrometryLogic::save($config, $newer);
+        $newerHash = hash_file('sha256', $config);
+        $actualHistorical = FitsPreviewOverlay::forSource($historical, $fits, $preferences, $config);
+        skyAssert($actualHistorical === $expectedHistorical, 'Historical FITS uses saved geometry and its own UTC, with monthly or exact-reference solution');
+        skyAssert(strpos($actualHistorical, '>N</text>') !== false && strpos($actualHistorical, 'data-layer="solar-system"') !== false, 'Historical compass and solar system remain enabled');
+        skyAssert(hash_file('sha256', $config) === $newerHash && hash_file('sha256', $fits) === $fitsHash, 'Historical rendering changes neither calibration nor original FITS');
+    }
 } finally {
     unlink($config);
     unlink($preferences);

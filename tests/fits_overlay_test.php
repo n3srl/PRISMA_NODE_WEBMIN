@@ -160,7 +160,10 @@ try {
     overlayAssert(strpos($withoutGrid, '>N</text>') !== false && strpos($withoutGrid, 'RA ') === false, 'Missing site omits grid, preserves compass');
     $checks++;
 
-    foreach (array('model' => 'unknown', 'camera_code' => 'ITTO14', 'month_start' => '2027-01-01') as $key => $value) {
+    $future = $solution; $future['month_start'] = '2027-01-01';
+    MonthlyAstrometryLogic::save(_FREETURE_, $future);
+    overlayAssert(FitsPreviewOverlay::forSource($header, $source, $preferencesPath, _FREETURE_) === $svg, 'Newer saved calibration applies without changing FITS observation time');
+    foreach (array('model' => 'unknown', 'camera_code' => 'ITTO14') as $key => $value) {
         $bad = $solution; $bad[$key] = $value;
         MonthlyAstrometryLogic::save(_FREETURE_, $bad);
         overlayAssert(FitsPreviewOverlay::forSource($header, $source, $preferencesPath, _FREETURE_) === '', 'Invalid or mismatched calibration is not drawn');

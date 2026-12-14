@@ -52,10 +52,8 @@ class FitsPreviewOverlay {
                 throw new InvalidArgumentException('FITS di una camera diversa');
             }
             $time = self::observationTime($header, $source);
-            $validFrom = new DateTimeImmutable($calibration['solution_date'] ?? $calibration['month_start'], new DateTimeZone('UTC'));
-            if ($time !== null && $time < $validFrom->getTimestamp()) {
-                throw new InvalidArgumentException('Calibrazione successiva al FITS');
-            }
+            // The saved solution also applies to historical previews. Sky positions
+            // still use the observation time, never the calibration date.
             $drawing = new self($calibration, (int) $header['NAXIS1'], (int) $header['NAXIS2']);
             return $drawing->svg($preferences, $header, $time);
         } catch (RuntimeException | InvalidArgumentException $error) {

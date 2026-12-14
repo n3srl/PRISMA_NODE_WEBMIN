@@ -78,7 +78,11 @@ rifrazione atmosferica, nutazione o correzioni di precisione di un catalogo J200
 Segmenti sotto l'orizzonte, fuori dal campo o separati da discontinuita non vengono
 collegati. Senza tempo/posizione validi si omette la sola griglia; la rosa resta
 disponibile. Anche i cataloghi richiedono tempo e posizione validi.
-Senza calibrazione valida, con camera diversa, calibrazione futura,
+La soluzione salvata viene applicata anche alle immagini precedenti alla sua
+data: il mese e l'eventuale `solution_date` sono riferimenti della calibrazione,
+non un blocco temporale delle anteprime. La posizione di griglia, stelle, sciami,
+Sole, Luna e pianeti continua a dipendere dall'istante del FITS, non da tali date.
+Senza calibrazione valida, con camera diversa,
 centri esterni all'immagine o modello non invertibile si omettono gli overlay,
 con motivazione nel log PHP (`FITS overlay omitted` / `FITS RA/Dec grid omitted`).
 L'immagine rimane disponibile: non viene inventato un orientamento.
