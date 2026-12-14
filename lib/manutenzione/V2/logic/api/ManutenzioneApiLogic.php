@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
+require_once __DIR__ . '/../../../../../service/WebminSourceUpdate.php';
 
 /**
  * Manutenzione - Migrazione folder/file da una stazione SORGENTE a quella di DESTINAZIONE.
@@ -38,6 +40,62 @@
  * @author: N3 S.r.l.
  */
 class ManutenzioneApiLogic {
+
+    // Host path: the web container accesses the node through the existing SSH setup.
+    const WEBMIN_SOURCE_PATH = '/prismadata/orma-src';
+
+    public static function UpdateSource($request) {
+        try {
+            CoreLogic::VerifyPerson();
+            if (CoreLogic::VerifyPermission() < 1) {
+                return CoreLogic::GenerateErrorResponse('Accesso riservato agli amministratori.');
+            }
+            CoreLogic::CheckCSRF($request->get('token'));
+            if ($request->get('confirmed') !== true) {
+                return CoreLogic::GenerateErrorResponse('Confermare la rimozione dei file non tracciati e ignorati da Git.');
+            }
+            if (!function_exists('ssh2_connect')) {
+                return CoreLogic::GenerateErrorResponse('Il collegamento SSH non e disponibile nel container web.');
+            }
+            @set_time_limit(360);
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+
+            $session = @SshConnection::connect();
+            if (!$session || !@ssh2_auth_pubkey_file($session, 'prisma', _DOCKER_SSH_PUB_, _DOCKER_SSH_PRI_, 'uu4KYDAk')) {
+                return CoreLogic::GenerateErrorResponse('Connessione o autenticazione SSH al nodo non riuscita.');
+            }
+
+            $stream = @ssh2_exec($session, WebminSourceUpdate::command(self::WEBMIN_SOURCE_PATH));
+            if (!$stream) {
+                return CoreLogic::GenerateErrorResponse('Impossibile avviare l aggiornamento sul nodo.');
+            }
+            stream_set_blocking($stream, true);
+            stream_set_timeout($stream, 320);
+            $output = stream_get_contents($stream);
+            fclose($stream);
+            $payload = WebminSourceUpdate::result($output);
+            if ($payload === null) {
+                $reply = CoreLogic::GenerateErrorResponse('Collegamento interrotto: esito dell aggiornamento non disponibile.');
+                $reply->data = array('output' => $output, 'path' => self::WEBMIN_SOURCE_PATH);
+                return $reply;
+            }
+            $payload['path'] = self::WEBMIN_SOURCE_PATH;
+            if ($payload['exitCode'] !== 0) {
+                $reply = CoreLogic::GenerateErrorResponse('Aggiornamento non completato. Consultare il risultato dei comandi.');
+                $reply->data = $payload;
+                return $reply;
+            }
+            // Invalidate PHP cached by this web container without restarting it mid-response.
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            return CoreLogic::GenerateResponse(true, $payload);
+        } catch (ApiException $a) {
+            return CoreLogic::GenerateErrorResponse($a->message);
+        }
+    }
 
 	// Token usato sia come STATION_CODE che STATION_NAME quando il nodo non e' configurato.
 	// E' anche il valore di default della SORGENTE.

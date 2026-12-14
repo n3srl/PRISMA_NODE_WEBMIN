@@ -13,6 +13,48 @@ $(document).ready(function () {
     }
 });
 
+function updateWebminSource() {
+    var $button = $('#btn-update-source');
+    if ($button.prop('disabled')) return;
+    if (!confirm(_('Aggiornare il Webmin in /prismadata/orma-src sull host?\n\nDopo i controlli Git verranno eseguiti git clean -fdx e un aggiornamento fast-forward. I file non tracciati e ignorati da Git saranno eliminati, comprese eventuali configurazioni locali nella cartella del sorgente.'))) {
+        return;
+    }
+    $button.prop('disabled', true);
+    $('#btn-reload-after-update').hide();
+    $('#source-update-output').empty().hide();
+    var $status = $('#source-update-status');
+    $status.html('<div class="alert alert-info">' + _('Aggiornamento in corso, attendere...') + '</div>');
+    _csrfTokenForMigration().then(function (token) {
+        return $.ajax({
+            url: '/lib/manutenzione/V2/manutenzione/source/update',
+            method: 'POST',
+            data: JSON.stringify({ token: token, confirmed: true }),
+            contentType: 'application/json; charset=utf-8',
+            dataType: 'json',
+            timeout: 350000
+        });
+    }).done(function (resp) {
+        if (resp && resp.data && resp.data.output) {
+            $('#source-update-output').text(resp.data.output).show();
+        }
+        if (!resp || !resp.result) {
+            $status.html('<div class="alert alert-danger">' + _escHtml(resp && resp.message ? resp.message : _('Aggiornamento non riuscito')) + '</div>');
+            return;
+        }
+        $status.html('<div class="alert alert-success">' + _('Sorgente aggiornato. Ricarica la pagina per usare la nuova versione.') + '</div>');
+        $('#btn-reload-after-update').show();
+    }).fail(function (xhr) {
+        var resp = xhr && xhr.responseJSON;
+        if (resp && resp.data && resp.data.output) {
+            $('#source-update-output').text(resp.data.output).show();
+        }
+        $status.html('<div class="alert alert-danger">' +
+            _escHtml(resp && resp.message ? resp.message : _('Impossibile verificare l aggiornamento. Controlla il nodo prima di riprovare.')) + '</div>');
+    }).always(function () {
+        $button.prop('disabled', false);
+    });
+}
+
 function exec_reboot() {
     var baseUrl = "/lib/camera/V1/camera/rebootServer"; //da modificare
 

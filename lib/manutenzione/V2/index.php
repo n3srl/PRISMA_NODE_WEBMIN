@@ -152,4 +152,12 @@ $app->GET('/manutenzione/fits/progress', function(Application $app, Request $req
 	return $resp;
 });
 
+$app->POST('/manutenzione/source/update', function(Application $app, Request $request) {
+    $result = ManutenzioneApiLogic::UpdateSource($request->request);
+    $resp = new Response(json_encode($result), $result->result ? 200 : 403);
+    $resp->headers->set('Content-Type', 'application/json');
+    $resp->headers->set('Cache-Control', 'no-store');
+    return $resp;
+});
+
 $app->run();

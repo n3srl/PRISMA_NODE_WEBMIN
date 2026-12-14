@@ -9,7 +9,7 @@ PrismaMultilanguage::GetCurrentLocaleFromHeader();
 $language = $_SESSION["lang"] ?? PrismaMultilanguage::GetCurrentLocaleFromHeader();
 
 $multilanguageInstance = PrismaMultilanguage::getInstance($language);
-define('_VERSION_', '?ver=5.4.3');
+define('_VERSION_', '?ver=5.4.4');
 session_start();
 
 if ($db_rdbms == 'PostgreSQL'){

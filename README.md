@@ -3,6 +3,9 @@
 Ultima immagine Home, incluse le acquisizioni schedulate:
 [comportamento e test](docs/home-last-image.md).
 
+Aggiornamento Webmin dalla Manutenzione, versione v1.7.0:
+[procedura, effetti della pulizia e test](docs/webmin-source-update.md).
+
 Rosa dei venti e griglia RA/Dec per Capture, Stack e Detection:
 [configurazione, formule verificate e test](docs/preview-overlays.md).
 

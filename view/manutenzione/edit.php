@@ -3,6 +3,30 @@
 <div class='right_col' role='main'>
     <div class=''>
         <div class='clearfix'></div>
+        <div class="row">
+            <div class="col-md-12 col-sm-12 col-xs-12">
+                <div class="x_panel">
+                    <div class="x_title">
+                        <h2><?= _('Aggiornamento Webmin') ?></h2>
+                        <div class="clearfix"></div>
+                    </div>
+                    <div class="x_content">
+                        <p><?= _('Aggiorna il sorgente del Webmin sul nodo dal ramo Git corrente.') ?></p>
+                        <p class="text-warning">
+                            <?= _('Attenzione: prima dell aggiornamento vengono eliminati i file non tracciati e ignorati da Git nella cartella del sorgente, comprese eventuali configurazioni e file locali presenti al suo interno.') ?>
+                        </p>
+                        <button id="btn-update-source" type="button" class="btn btn-warning" onclick="updateWebminSource()">
+                            <i class="fa fa-refresh"></i> <?= _('Aggiorna sorgente Git') ?>
+                        </button>
+                        <div id="source-update-status" role="status" aria-live="polite"></div>
+                        <pre id="source-update-output" style="display:none; max-height:360px; overflow:auto; white-space:pre-wrap;"></pre>
+                        <button id="btn-reload-after-update" type="button" class="btn btn-success" style="display:none;" onclick="window.location.reload()">
+                            <?= _('Ricarica la pagina') ?>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class='row'>
             <div class='col-md-12 col-sm-12 col-xs-12'>
                 <div id='list' class='x_panel'>
@@ -155,4 +179,4 @@
 
 
 <?php include './view/template/foot.php'; ?>
-<script src='<?php echo $_SERVER['PATH_WEBROOT'] ?>/js/manutenzione.js<?= _VERSION_ ?>'></script>
+<script src='<?php echo $_SERVER['PATH_WEBROOT'] ?>/js/manutenzione.js<?= _VERSION_ ?>&amp;mtime=<?= filemtime(__DIR__ . '/../../js/manutenzione.js') ?>'></script>
