@@ -32,6 +32,32 @@
                             </div>
                             <div class='col-md-12 col-sm-12 col-xs-12'>
                                 <div class='col-md-8'>
+                                    <label style="font-size:14px;"><?= _('Rosa dei venti sulle anteprime di capture, stack e detection') ?></label>
+                                </div>
+                                <div class='col-md-4'>
+                                    <label class='switch pull-right' style='vertical-align: middle;'>
+                                        <input type='checkbox' id='enable-preview-compass' disabled>
+                                        <span class='slider round'></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class='col-md-12 col-sm-12 col-xs-12'>
+                                <div class='col-md-8'>
+                                    <label style="font-size:14px;"><?= _('Griglia RA/Dec sulle anteprime di capture, stack e detection') ?></label>
+                                </div>
+                                <div class='col-md-4'>
+                                    <label class='switch pull-right' style='vertical-align: middle;'>
+                                        <input type='checkbox' id='enable-preview-equatorial-grid' disabled>
+                                        <span class='slider round'></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class='col-md-12 col-sm-12 col-xs-12'>
+                                <p id='preview-overlays-status' role='status' aria-live='polite'></p>
+                                <p class='help-block'><?= _('Gli overlay richiedono una calibrazione astrometrica valida nella scheda Stazione. La griglia RA/Dec richiede anche coordinate geografiche e data UTC del FITS.') ?></p>
+                            </div>
+                            <div class='col-md-12 col-sm-12 col-xs-12'>
+                                <div class='col-md-8'>
                                     <label style="font-size:14px;"><?= _('Abilita possibilità di scaricare video e zip') ?></label>
                                 </div>
                                 <div class='col-md-4'>

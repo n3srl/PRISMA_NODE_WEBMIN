@@ -24,6 +24,14 @@ try {
     verify(MonthlyAstrometryLogic::read($path) === null, 'Existing config must start unconfigured');
     $saved = MonthlyAstrometryLogic::save($path, $solution);
     verify(MonthlyAstrometryLogic::read($path) === $saved, 'ITLO06 round trip');
+    verify($saved['fits_rotate'] === 1, 'Legacy calibration uses documented PRISMA IDL rotation');
+    foreach (range(0, 7) as $rotation) {
+        $rotated = $solution;
+        $rotated['fits_rotate'] = (string) $rotation;
+        $rotationSaved = MonthlyAstrometryLogic::save($path, $rotated);
+        verify(MonthlyAstrometryLogic::read($path)['fits_rotate'] === $rotation, 'IDL rotation round trip');
+    }
+    MonthlyAstrometryLogic::save($path, $solution);
     verify(strpos(file_get_contents($path), $original) === 0, 'Unrelated config preserved byte for byte');
     verify(FreetureFinalApiLogic::countFreetureValues() === $originalCount, 'Metadata must not be a Freeture setting');
 
@@ -38,6 +46,15 @@ try {
     verify(substr_count(file_get_contents($path), MonthlyAstrometryLogic::MARKER) === 1, 'Updates must replace metadata');
 
     $before = file_get_contents($path);
+    foreach (array(-1, 8, 1.5, true, 'bad') as $rotation) {
+        $bad = $solution;
+        $bad['fits_rotate'] = $rotation;
+        try {
+            MonthlyAstrometryLogic::save($path, $bad);
+            throw new RuntimeException('Invalid rotation accepted');
+        } catch (InvalidArgumentException $expected) {}
+        verify(file_get_contents($path) === $before, 'Invalid rotation preserves calibration');
+    }
     $invalid = array();
     foreach (array('month_start' => '2026-13-01', 'model' => "bad\nKEY = value", 'star_count' => '1.5', 'residual_zd' => '-1') as $key => $value) {
         $bad = $solution;

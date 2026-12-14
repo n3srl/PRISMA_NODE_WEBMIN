@@ -474,7 +474,7 @@ class CaptureApiLogic {
 
     // Process capture fit file, apply watermark and convert image to base64
     public static function processCapture($file, $data_dir) {
-        return FitsPreviewConverter::preview($data_dir . "/" . $file);
+        return FitsPreviewConverter::preview($data_dir . "/" . $file, true);
     }
 
     // Get captures data given starting and ending index and the day directory

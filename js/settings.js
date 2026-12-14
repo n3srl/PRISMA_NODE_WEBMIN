@@ -71,3 +71,40 @@ $(document).ready(function () {
     checkIfMediaPreviewIsEnabled();
     checkIfMediaProcessingIsEnabled();
 });
+
+// Persist overlay preferences independently of the preview/download toggles.
+$(function () {
+    var compass = $('#enable-preview-compass');
+    var grid = $('#enable-preview-equatorial-grid');
+    if (!compass.length) return;
+    var controls = compass.add(grid);
+    var saved;
+    var endpoint = '/lib/ft/V2/freeturefinal/media/overlays';
+    function populate(data) {
+        compass.prop('checked', data.previewCompass);
+        grid.prop('checked', data.previewEquatorialGrid);
+    }
+    function failure(xhr) {
+        if (saved) populate(saved);
+        var response = xhr.responseJSON || {};
+        $('#preview-overlays-status').text(response.message || _('Impossibile salvare o leggere le impostazioni degli overlay.')).addClass('text-danger');
+    }
+    $.ajax({url: endpoint, dataType: 'json'}).done(function (response) {
+        saved = response.data;
+        populate(saved);
+        controls.prop('disabled', false);
+    }).fail(failure);
+    controls.on('change', function () {
+        var data = {previewCompass: compass.is(':checked'), previewEquatorialGrid: grid.is(':checked')};
+        controls.prop('disabled', true);
+        $('#preview-overlays-status').text(_('Salvataggio in corso...')).removeClass('text-danger');
+        $.ajax({url: '/lib/core/v1/csfr', dataType: 'json'}).then(function (csrf) {
+            return $.ajax({url: endpoint, type: 'PUT', contentType: 'application/json', dataType: 'json',
+                data: JSON.stringify({token: csrf.data.token, data: data})});
+        }).done(function (response) {
+            saved = response.data;
+            populate(saved);
+            $('#preview-overlays-status').text(_('Impostazioni degli overlay salvate.'));
+        }).fail(failure).always(function () { controls.prop('disabled', false); });
+    });
+});

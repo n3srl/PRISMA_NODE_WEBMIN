@@ -45,6 +45,32 @@ $monthlyAstrometry = function (Request $request) {
 $app->GET('/freeturefinal/astrometry/monthly', $monthlyAstrometry);
 $app->PUT('/freeturefinal/astrometry/monthly', $monthlyAstrometry);
 
+$mediaOverlays = function (Request $request) {
+    try {
+        CoreLogic::VerifyPerson();
+        $path = _WEBROOTDIR_ . 'info-media/info_media.json';
+        if ($request->getMethod() === 'PUT') {
+            if (CoreLogic::VerifyPermission() < 1) {
+                return new Response(json_encode(CoreLogic::GenerateErrorResponse('Permessi insufficienti.')), 403);
+            }
+            CoreLogic::CheckCSRF($request->get('token'));
+            $data = MediaOverlayLogic::save($path, $request->get('data'));
+        } else {
+            $data = MediaOverlayLogic::read($path);
+        }
+        return new Response(json_encode(CoreLogic::GenerateResponse(true, $data)), 200,
+            array('Content-Type' => 'application/json', 'Cache-Control' => 'no-store'));
+    } catch (ApiException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->message)), 403);
+    } catch (InvalidArgumentException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->getMessage())), 400);
+    } catch (RuntimeException $e) {
+        return new Response(json_encode(CoreLogic::GenerateErrorResponse($e->getMessage())), 500);
+    }
+};
+$app->GET('/freeturefinal/media/overlays', $mediaOverlays);
+$app->PUT('/freeturefinal/media/overlays', $mediaOverlays);
+
 /* * **********************************************************
 
   FREETUREFINAL

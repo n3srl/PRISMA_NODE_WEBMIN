@@ -1,5 +1,8 @@
 # PRISMA_NODE_WEBMIN
 
+Rosa dei venti e griglia RA/Dec per Capture, Stack e Detection:
+[configurazione, formule verificate e test](docs/preview-overlays.md).
+
 ## Anteprime FITS
 
 `service/FitsPreviewConverter.php` gestisce le anteprime di Scheduled, Capture,

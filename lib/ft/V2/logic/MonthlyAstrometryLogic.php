@@ -51,6 +51,13 @@ class MonthlyAstrometryLogic {
             }
             $result['parameters'][$key] = (float) $value;
         }
+        // Standard PRISMA/PASCAL configurations use IDL ROTATE(..., 1).
+        // Persist the convention explicitly so installations can select their own.
+        $rotation = $data['fits_rotate'] ?? 1;
+        if ((!is_int($rotation) && !is_string($rotation)) || !preg_match('/^[0-7]$/D', (string) $rotation)) {
+            throw new InvalidArgumentException('Rotazione FITS IDL non valida (0-7).');
+        }
+        $result['fits_rotate'] = (int) $rotation;
         return $result;
     }
 

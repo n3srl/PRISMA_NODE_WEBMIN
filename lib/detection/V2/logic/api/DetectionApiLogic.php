@@ -723,7 +723,7 @@ class DetectionApiLogic {
         if (!$fits) {
             throw new ApiException(ApiException::$Generic, "Anteprima FITS: no detection FITS found");
         }
-        $preview = FitsPreviewConverter::preview($fits[0]);
+        $preview = FitsPreviewConverter::preview($fits[0], true);
         return array($preview, self::encodeDetection($directory . "/DirMap.bmp", "bmp"),
             self::encodeDetection($directory . "/GeMap.bmp", "bmp"));
     }

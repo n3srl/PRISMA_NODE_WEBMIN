@@ -19,9 +19,9 @@ class FitsPreviewConverter {
     }
 
     /** Shared entry point used by the four API modules. */
-    public static function preview($source) {
+    public static function preview($source, $applyOverlays = false) {
         $converter = new self(_WEBROOTDIR_ . 'tmp-media');
-        return $converter->renderBase64($source, _WEBROOTDIR_ . 'img/watermark.png');
+        return $converter->renderBase64($source, _WEBROOTDIR_ . 'img/watermark.png', $applyOverlays);
     }
 
     /** DataTables displays sError and replaces its previous rows with this empty list. */
@@ -31,13 +31,29 @@ class FitsPreviewConverter {
             'sError' => $error->message);
     }
 
-    public function renderBase64($source, $watermark) {
+    public function renderBase64($source, $watermark, $applyOverlays = false) {
         $directory = $this->createWorkspace();
         try {
             $raw = $directory . '/raw.png';
             $marked = $directory . '/marked.png';
             $named = $directory . '/named.png';
-            $this->convertImage($source, $raw, $directory);
+            $header = $this->convertImage($source, $raw, $directory);
+            if ($applyOverlays) {
+                require_once __DIR__ . '/FitsPreviewOverlay.php';
+                $svg = FitsPreviewOverlay::forSource($header, $source,
+                    _WEBROOTDIR_ . 'info-media/info_media.json', defined('_FREETURE_') ? _FREETURE_ : '');
+                if ($svg !== '') {
+                    $overlay = $directory . '/sky.svg';
+                    $overlaid = $directory . '/sky.png';
+                    if (file_put_contents($overlay, $svg) === false) $this->fail('Cannot save sky overlay');
+                    // fitspng emits grayscale PNGs. Promote the canvas explicitly,
+                    // and give the SVG a transparent background before compositing.
+                    $this->run('convert', array($raw, '-colorspace', 'sRGB', '-background', 'none',
+                        $overlay, '-compose', 'over', '-composite', 'PNG32:' . $overlaid), $directory);
+                    $this->validatePng($overlaid);
+                    $raw = $overlaid;
+                }
+            }
             $this->run('composite', array('-gravity', 'SouthEast', $watermark, $raw, $marked), $directory);
             $this->validatePng($marked);
             $stamp = pathinfo($source, PATHINFO_FILENAME);
@@ -82,6 +98,7 @@ class FitsPreviewConverter {
             $this->run('fitspng', array('-f', 'linear', '-fl', '0,' . $width, '-o', $png, $source), $directory);
         }
         $this->validatePng($png);
+        return $header;
     }
 
     /** Missing, NaN, infinite, zero or negative divisors cannot normalize an image. */

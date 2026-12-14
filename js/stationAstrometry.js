@@ -2,7 +2,7 @@
 $(function () {
     var endpoint = '/lib/ft/V2/freeturefinal/astrometry/monthly';
     var form = $('#monthly-astrometry-form');
-    var fields = ['camera_code', 'month_start', 'model', 'star_count', 'residual_az', 'residual_zd'];
+    var fields = ['camera_code', 'month_start', 'model', 'star_count', 'residual_az', 'residual_zd', 'fits_rotate'];
     var coefficients = ['a0', 'xo', 'yo', 'xz', 'yz', 'v', 's', 'd', 'j', 'phi'];
     var saved = null;
 
@@ -21,6 +21,7 @@ $(function () {
         fields.forEach(function (key) {
             var value = data && data[key] != null ? data[key] : '';
             if (key === 'month_start') value = value.slice(0, 7);
+            if (key === 'fits_rotate' && value === '') value = 1;
             $('#astrometry-' + key).val(value);
         });
         coefficients.forEach(function (key) {

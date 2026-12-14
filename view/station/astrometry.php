@@ -12,6 +12,7 @@
                     'camera_code' => array('Codice camera *', 'text', 'ITLO06'),
                     'month_start' => array('Mese della calibrazione *', 'month', '2026-11'),
                     'model' => array('Modello *', 'text', 'proj_rotz_exp1_asym'),
+                    'fits_rotate' => array('Rotazione FITS IDL (0-7)', 'number', '1'),
                     'star_count' => array('Numero di stelle', 'number', '11270'),
                     'residual_az' => array('Residuo azimut (arcmin)', 'number', '25.81'),
                     'residual_zd' => array('Residuo distanza zenitale (arcmin)', 'number', '42.56')
@@ -23,10 +24,12 @@
                                class="form-control input-disabled" placeholder="<?= $field[2] ?>" disabled
                                <?= in_array($key, array('camera_code', 'month_start', 'model')) ? 'required' : '' ?>
                                <?= $field[1] === 'text' ? 'maxlength="128"' : '' ?>
-                               <?= $field[1] === 'number' ? 'min="0" step="' . ($key === 'star_count' ? '1' : 'any') . '"' : '' ?>>
+                               <?= $field[1] === 'number' ? 'min="0" step="' . (in_array($key, array('star_count', 'fits_rotate')) ? '1' : 'any') . '"' : '' ?>
+                               <?= $key === 'fits_rotate' ? 'max="7"' : '' ?>>
                     </div>
                 <?php } ?>
                 <div class="clearfix"></div>
+                <p class="help-block"><?= _('Per gli overlay usa la rotazione della configurazione PASCAL con cui hai calibrato le immagini (standard PRISMA: 1). La calibrazione deve corrispondere alla camera e alla risoluzione dei FITS.') ?></p>
                 <h4><?= _('Coefficienti del modello') ?></h4>
                 <?php foreach (array('a0', 'xo', 'yo', 'xz', 'yz', 'v', 's', 'd', 'j', 'phi') as $key) { ?>
                     <div class="col-md-3 col-sm-4 col-xs-6 form-group">
