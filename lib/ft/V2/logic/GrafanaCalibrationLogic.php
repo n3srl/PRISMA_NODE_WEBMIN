@@ -2,6 +2,40 @@
 
 /** Fixed read-only query; connection credentials stay on the PHP server. */
 class GrafanaCalibrationLogic {
+    /** Preserve the URL/Host header while resolving the standard Grafana host via VPN. */
+    public static function dnsFallback($url, $error) {
+        if ($error !== CURLE_COULDNT_RESOLVE_HOST) return null;
+        $host = parse_url($url, PHP_URL_HOST);
+        $ip = getenv('WEBMIN_GRAFANA_IP');
+        if ($ip === false || $ip === '') {
+            if (strtolower((string) $host) !== 'monitoring.prisma.inaf') return null;
+            $ip = '10.8.0.3';
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            throw new RuntimeException('IP di fallback Grafana non valido nella configurazione del server.');
+        }
+        $port = parse_url($url, PHP_URL_PORT) ?: (parse_url($url, PHP_URL_SCHEME) === 'https' ? 443 : 80);
+        $address = strpos($ip, ':') === false ? $ip : '[' . $ip . ']';
+        return array('ip' => $ip, 'resolve' => $host . ':' . $port . ':' . $address);
+    }
+
+    public static function connectionError($error, $url, $fallback = null) {
+        $host = parse_url($url, PHP_URL_HOST);
+        $port = parse_url($url, PHP_URL_PORT) ?: (parse_url($url, PHP_URL_SCHEME) === 'https' ? 443 : 80);
+        $target = $host . ':' . $port . ($fallback === null ? '' : ' (IP VPN ' . $fallback['ip'] . ')');
+        switch ($error) {
+            case CURLE_COULDNT_RESOLVE_HOST: $reason = 'Nome Grafana non risolvibile'; break;
+            case CURLE_COULDNT_RESOLVE_PROXY: $reason = 'Proxy non risolvibile'; break;
+            case CURLE_COULDNT_CONNECT: $reason = 'Connessione a Grafana rifiutata o non raggiungibile'; break;
+            case CURLE_OPERATION_TIMEDOUT: $reason = 'Tempo di connessione o risposta Grafana scaduto'; break;
+            case CURLE_SSL_CONNECT_ERROR:
+            case CURLE_SSL_CACERT: $reason = 'Connessione TLS o certificato Grafana non valido'; break;
+            case CURLE_WRITE_ERROR: $reason = 'Risposta Grafana troppo grande o non ricevibile'; break;
+            default: $reason = 'Connessione a Grafana non riuscita (cURL ' . $error . ')';
+        }
+        return $reason . ': ' . $target . '. La calibrazione non e stata modificata.';
+    }
+
     public static function query($cameraCode) {
         if (!is_string($cameraCode) || !preg_match('/^[A-Z0-9_-]{1,128}$/D', $cameraCode)) {
             throw new InvalidArgumentException('Codice stazione non valido.');
@@ -43,8 +77,14 @@ class GrafanaCalibrationLogic {
         ));
         try {
             $ok = curl_exec($handle);
+            $fallback = $ok === false ? self::dnsFallback($url, curl_errno($handle)) : null;
+            if ($fallback !== null) {
+                $body = '';
+                curl_setopt($handle, CURLOPT_RESOLVE, array($fallback['resolve']));
+                $ok = curl_exec($handle);
+            }
             $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
-            if ($ok === false) throw new RuntimeException('Connessione a Grafana non riuscita o scaduta. La calibrazione non e stata modificata.');
+            if ($ok === false) throw new RuntimeException(self::connectionError(curl_errno($handle), $url, $fallback));
             if ($status === 401 || $status === 403) throw new RuntimeException('Grafana ha rifiutato l autenticazione o l accesso al datasource.');
             if ($status !== 200) throw new RuntimeException('Grafana ha restituito HTTP ' . $status . '. La calibrazione non e stata modificata.');
             $response = json_decode($body, true);

@@ -20,6 +20,20 @@ function grafanaFixture($changes = array()) {
 $path = tempnam(__DIR__, 'grafana_');
 if ($path === false) throw new RuntimeException('Cannot create config fixture');
 try {
+    $previousIp = getenv('WEBMIN_GRAFANA_IP');
+    putenv('WEBMIN_GRAFANA_IP');
+    verifyGrafana(GrafanaCalibrationLogic::dnsFallback('http://monitoring.prisma.inaf:3000', CURLE_COULDNT_RESOLVE_HOST) ===
+        array('ip' => '10.8.0.3', 'resolve' => 'monitoring.prisma.inaf:3000:10.8.0.3'), 'Standard hostname DNS fallback');
+    verifyGrafana(GrafanaCalibrationLogic::dnsFallback('http://other.example:3000', CURLE_COULDNT_RESOLVE_HOST) === null, 'No implicit fallback for custom hosts');
+    foreach (array(CURLE_COULDNT_CONNECT, CURLE_OPERATION_TIMEDOUT, CURLE_SSL_CACERT) as $error) {
+        verifyGrafana(GrafanaCalibrationLogic::dnsFallback('http://monitoring.prisma.inaf:3000', $error) === null, 'Only DNS failures trigger fallback');
+    }
+    putenv('WEBMIN_GRAFANA_IP=192.0.2.10');
+    verifyGrafana(GrafanaCalibrationLogic::dnsFallback('https://custom.example', CURLE_COULDNT_RESOLVE_HOST)['resolve'] ===
+        'custom.example:443:192.0.2.10', 'Explicit server override and HTTPS port');
+    putenv($previousIp === false ? 'WEBMIN_GRAFANA_IP' : 'WEBMIN_GRAFANA_IP=' . $previousIp);
+    $errorText = GrafanaCalibrationLogic::connectionError(CURLE_COULDNT_CONNECT, 'http://monitoring.prisma.inaf:3000', array('ip' => '10.8.0.3'));
+    verifyGrafana(strpos($errorText, '10.8.0.3') !== false && strpos($errorText, '3000') !== false, 'Actionable fallback connection errors');
     $original = "# Station\r\nDATA_PATH = /freeture/OLD/\r\nSTATION_CODE = ITLO11 # station\r\nSITELAT = 45\r\n";
     file_put_contents($path, $original);
     verifyGrafana(MonthlyAstrometryLogic::stationCode($path) === 'ITLO11', 'Explicit code takes precedence over DATA_PATH');

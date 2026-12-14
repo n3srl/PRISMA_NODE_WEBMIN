@@ -14,6 +14,11 @@ Grafana account. Server environment overrides are `WEBMIN_GRAFANA_URL`,
 saved in the calibration. Missing or invalid remote data leaves the saved
 calibration unchanged.
 
+If the standard hostname cannot be resolved on the node, the Grafana request
+retries using VPN IP `10.8.0.3`, keeping the original HTTP Host header. An
+explicit `WEBMIN_GRAFANA_IP` overrides this fallback (also for a custom URL).
+Authentication, TLS and connection failures do not trigger a DNS fallback.
+
 Ultima immagine Home, incluse le acquisizioni schedulate:
 [comportamento e test](docs/home-last-image.md).
 
