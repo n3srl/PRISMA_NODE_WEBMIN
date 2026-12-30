@@ -16,7 +16,7 @@ $(document).ready(function () {
 function updateWebminSource() {
     var $button = $('#btn-update-source');
     if ($button.prop('disabled')) return;
-    if (!confirm(_('Aggiornare il Webmin in /prismadata/orma-src sull host?\n\nDopo i controlli Git verranno eseguiti git reset --hard HEAD, git clean -fdx e un aggiornamento fast-forward. Le modifiche locali ai file tracciati saranno scartate. I file non tracciati e ignorati da Git saranno eliminati, comprese eventuali configurazioni locali nella cartella del sorgente.'))) {
+    if (!confirm(_('Aggiornare il Webmin in /prismadata/orma-src sull host?\n\nDopo i controlli Git verranno eseguiti git reset --hard HEAD, git clean -fdx e un aggiornamento fast-forward. Le modifiche locali ai file tracciati saranno scartate. I file non tracciati e ignorati da Git saranno eliminati, comprese eventuali configurazioni locali nella cartella del sorgente. I file delle metriche Freeture saranno conservati.'))) {
         return;
     }
     $button.prop('disabled', true);
@@ -50,6 +50,32 @@ function updateWebminSource() {
         }
         $status.html('<div class="alert alert-danger">' +
             _escHtml(resp && resp.message ? resp.message : _('Impossibile verificare l aggiornamento. Controlla il nodo prima di riprovare.')) + '</div>');
+    }).always(function () {
+        $button.prop('disabled', false);
+    });
+}
+
+function generateFreetureMetrics() {
+    var $button = $('#btn-freeture-metrics');
+    if ($button.prop('disabled')) return;
+    $button.prop('disabled', true);
+    var $status = $('#freeture-metrics-status');
+    $status.text(_('Generazione metriche in corso...'));
+    _csrfTokenForMigration().then(function (token) {
+        return $.ajax({
+            url: '/lib/manutenzione/V2/manutenzione/freeture/metrics',
+            method: 'POST',
+            data: JSON.stringify({ token: token }),
+            contentType: 'application/json; charset=utf-8',
+            dataType: 'json'
+        });
+    }).done(function (resp) {
+        $status.text(resp && resp.result
+            ? _('Metriche generate: freeture_config.prom e freeture_mask.prom.')
+            : (resp && resp.message ? resp.message : _('Generazione metriche non riuscita.')));
+    }).fail(function (xhr) {
+        var resp = xhr && xhr.responseJSON;
+        $status.text(resp && resp.message ? resp.message : _('Generazione metriche non riuscita.'));
     }).always(function () {
         $button.prop('disabled', false);
     });

@@ -63,5 +63,26 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
         assert.ok(!nodes['#source-update-status'].html.includes('<failed>'), 'Escape server error HTML');
         if (mode === 'csrf') assert.equal(calls.filter(call => call.method === 'POST').length, 0);
     }
-    console.log('PASS: cancellation, duplicate clicks, CSRF, POST payload, success, server errors and network errors');
+    calls.length = 0;
+    mode = 'success';
+    app.generateFreetureMetrics();
+    app.generateFreetureMetrics();
+    assert.equal(nodes['#btn-freeture-metrics'].disabled, true);
+    await settle();
+    const metricPosts = calls.filter(call => call.method === 'POST');
+    assert.equal(metricPosts.length, 1, 'Metrics generation prevents duplicate clicks');
+    assert.equal(metricPosts[0].url, '/lib/manutenzione/V2/manutenzione/freeture/metrics');
+    assert.deepEqual(JSON.parse(metricPosts[0].data), {token: 'token'});
+    assert.match(nodes['#freeture-metrics-status'].text, /freeture_config\.prom/);
+    assert.equal(nodes['#btn-freeture-metrics'].disabled, false);
+    for (mode of ['server', 'network', 'csrf']) {
+        calls.length = 0;
+        app.generateFreetureMetrics();
+        await settle();
+        assert.equal(nodes['#btn-freeture-metrics'].disabled, false);
+        assert.ok(nodes['#freeture-metrics-status'].text);
+        assert.equal(nodes['#freeture-metrics-status'].html, undefined, 'Metrics messages use text, never server HTML');
+        if (mode === 'csrf') assert.equal(calls.filter(call => call.method === 'POST').length, 0);
+    }
+    console.log('PASS: source update and metrics generation, duplicate clicks, CSRF, payloads, success and errors');
 })().catch(error => { console.error(error); process.exitCode = 1; });

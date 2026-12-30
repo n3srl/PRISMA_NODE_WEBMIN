@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
 require_once __DIR__ . '/../../../../../service/WebminSourceUpdate.php';
+require_once __DIR__ . '/../../../../../service/FreeturePrometheusMetrics.php';
 
 /**
  * Manutenzione - Migrazione folder/file da una stazione SORGENTE a quella di DESTINAZIONE.
@@ -43,6 +44,21 @@ class ManutenzioneApiLogic {
 
     // Host path: the web container accesses the node through the existing SSH setup.
     const WEBMIN_SOURCE_PATH = '/prismadata/orma-src';
+
+    public static function GenerateFreetureMetrics($request) {
+        try {
+            CoreLogic::VerifyPerson();
+            if (CoreLogic::VerifyPermission() < 1) {
+                return CoreLogic::GenerateErrorResponse('Accesso riservato agli amministratori.');
+            }
+            CoreLogic::CheckCSRF($request->get('token'));
+            return CoreLogic::GenerateResponse(true, FreeturePrometheusMetrics::generate(_FREETURE_, _WEBROOTDIR_));
+        } catch (ApiException $e) {
+            return CoreLogic::GenerateErrorResponse($e->message);
+        } catch (RuntimeException $e) {
+            return CoreLogic::GenerateErrorResponse($e->getMessage());
+        }
+    }
 
     public static function UpdateSource($request) {
         try {

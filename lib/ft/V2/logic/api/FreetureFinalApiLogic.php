@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
+require_once __DIR__ . '/../../../../../service/FreeturePrometheusMetrics.php';
 
 /**
  *
@@ -671,8 +672,10 @@ class FreetureFinalApiLogic {
                 }
             }
             $myfile = fopen($freetureConf, "w");
-            fwrite($myfile, $reply);
+            $written = fwrite($myfile, $reply);
             fclose($myfile);
+            if ($written !== strlen($reply)) return false;
+            FreeturePrometheusMetrics::refreshAfterSave($freetureConf);
         }
         return true;
     }
@@ -682,7 +685,9 @@ class FreetureFinalApiLogic {
         $freetureConf = _FREETURE_;
         if (!empty($ob)) {
             $result = move_uploaded_file($ob, $freetureConf);
+            if (!$result) return false;
             self::cleanConfiguration();
+            FreeturePrometheusMetrics::refreshAfterSave($freetureConf);
             self::restartFreeture();
             return $result;
         }
@@ -740,6 +745,7 @@ class FreetureFinalApiLogic {
         if (!@move_uploaded_file($tmpPath, $destPath)) {
             return false;
         }
+        FreeturePrometheusMetrics::refreshAfterSave(_FREETURE_);
         self::restartFreeture();
         return true;
     }
@@ -957,6 +963,12 @@ class FreetureFinalApiLogic {
             //Authenticate with keypair generated using "ssh-keygen -m PEM -t rsa -f /path/to/key"
             if (ssh2_auth_pubkey_file($session, "prisma", _DOCKER_SSH_PUB_, _DOCKER_SSH_PRI_, "uu4KYDAk")) {
                 $stream = ssh2_exec($session, "docker exec prisma-orma bash /freeture/cleanconfig.sh");
+                if ($stream) {
+                    // Finish normalization before exporting the uploaded config.
+                    stream_set_blocking($stream, true);
+                    stream_get_contents($stream);
+                    fclose($stream);
+                }
                 return true;
             }
             unset($session);

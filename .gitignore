@@ -1,3 +1,7 @@
 keys/
 logs/
 .claude/
+/freeture_config.prom
+/freeture_mask.prom
+/.freeture_metrics.lock
+/.freeture_metrics_*

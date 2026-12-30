@@ -76,6 +76,8 @@ try {
     $run = function () use ($sh, $script) { return runUpdateCommand(array($sh, '-c', $script), null, null); };
 
     file_put_contents($checkout . '/untracked.txt', 'local');
+    $metricsFiles = array('freeture_config.prom', 'freeture_mask.prom', '.freeture_metrics.lock', '.freeture_metrics_test');
+    foreach ($metricsFiles as $name) file_put_contents($checkout . '/' . $name, 'local metric');
     mkdir($checkout . '/ignored');
     file_put_contents($checkout . '/ignored/local.cfg', 'local');
     file_put_contents($checkout . '/version.txt', 'dirty tracked data');
@@ -91,6 +93,9 @@ try {
     verifyUpdate(runUpdateCommand(array($sh, '-c', $notRepository), null, null)[0] !== 0, 'Non-repository rejected');
 
     verifyUpdate($run()[0] === 0, 'Fast-forward update succeeds');
+    foreach ($metricsFiles as $name) {
+        verifyUpdate(file_get_contents($checkout . '/' . $name) === 'local metric', 'Generated metrics survive source update: ' . $name);
+    }
     verifyUpdate(gitUpdateTest($checkout, array('rev-parse', 'HEAD')) === $target, 'Expected version installed');
     verifyUpdate(!file_exists($checkout . '/untracked.txt') && !file_exists($checkout . '/ignored'), 'Confirmed cleanup removes ignored and untracked files');
     verifyUpdate(file_get_contents($checkout . '/version.txt') === 'two', 'Tracked files updated');

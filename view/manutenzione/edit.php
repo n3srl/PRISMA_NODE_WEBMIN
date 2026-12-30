@@ -3,6 +3,26 @@
 <div class='right_col' role='main'>
     <div class=''>
         <div class='clearfix'></div>
+        <?php if (CoreLogic::VerifyPermission() >= 1) { ?>
+        <div class="row">
+            <div class="col-md-12 col-sm-12 col-xs-12">
+                <div class="x_panel">
+                    <div class="x_title">
+                        <h2><?= _('Metriche configurazione Freeture') ?></h2>
+                        <div class="clearfix"></div>
+                    </div>
+                    <div class="x_content">
+                        <p><?= _('Genera i file freeture_config.prom e freeture_mask.prom nella cartella del Webmin. Vengono aggiornati automaticamente quando salvi la configurazione o carichi una maschera dall interfaccia.') ?></p>
+                        <p><?= _('Le metriche includono l ultima modifica della configurazione e hash SHA-256, dimensioni e ultima modifica della maschera. Password e impostazioni email sono escluse.') ?></p>
+                        <button id="btn-freeture-metrics" type="button" class="btn btn-primary" onclick="generateFreetureMetrics()">
+                            <i class="fa fa-refresh"></i> <?= _('Genera metriche Freeture') ?>
+                        </button>
+                        <div id="freeture-metrics-status" role="status" aria-live="polite"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php } ?>
         <div class="row">
             <div class="col-md-12 col-sm-12 col-xs-12">
                 <div class="x_panel">
@@ -13,7 +33,7 @@
                     <div class="x_content">
                         <p><?= _('Aggiorna il sorgente del Webmin sul nodo dal ramo Git corrente.') ?></p>
                         <p class="text-warning">
-                            <?= _('Attenzione: prima dell aggiornamento vengono scartate le modifiche locali ai file tracciati con git reset --hard HEAD ed eliminati i file non tracciati e ignorati da Git nella cartella del sorgente, comprese eventuali configurazioni e file locali presenti al suo interno.') ?>
+                            <?= _('Attenzione: prima dell aggiornamento vengono scartate le modifiche locali ai file tracciati con git reset --hard HEAD ed eliminati i file non tracciati e ignorati da Git nella cartella del sorgente, comprese eventuali configurazioni e file locali presenti al suo interno. I file delle metriche Freeture vengono conservati.') ?>
                         </p>
                         <button id="btn-update-source" type="button" class="btn btn-warning" onclick="updateWebminSource()">
                             <i class="fa fa-refresh"></i> <?= _('Aggiorna sorgente Git') ?>

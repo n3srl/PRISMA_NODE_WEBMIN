@@ -48,7 +48,7 @@ git merge-base --is-ancestor HEAD '@{upstream}' || { echo 'Aggiornamento non fas
 printf '%s\n' '>>> git reset --hard HEAD'
 git reset --hard HEAD
 printf '%s\n' '>>> git clean -fdx'
-git clean -fdx
+git clean -fdx -e freeture_config.prom -e freeture_mask.prom -e .freeture_metrics.lock -e '.freeture_metrics_*'
 printf '%s\n' '>>> git merge --ff-only @{upstream}'
 git merge --ff-only '@{upstream}'
 SH;

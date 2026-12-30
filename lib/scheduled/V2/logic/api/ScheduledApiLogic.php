@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../../../service/FitsPreviewConverter.php';
 require_once __DIR__ . '/../../../../core/v1/SshConnection.php';
+require_once __DIR__ . '/../../../../../service/FreeturePrometheusMetrics.php';
 
 /**
  *
@@ -369,8 +370,9 @@ class ScheduledApiLogic {
         }
         if (empty($missing)) {
             $myfile = fopen($freetureConf, "w");
-            fwrite($myfile, $reply);
+            $written = fwrite($myfile, $reply);
             fclose($myfile);
+            if ($written === strlen($reply)) FreeturePrometheusMetrics::refreshAfterSave($freetureConf);
         }
         return array_values($missing);
     }

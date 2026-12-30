@@ -160,4 +160,10 @@ $app->POST('/manutenzione/source/update', function(Application $app, Request $re
     return $resp;
 });
 
+$app->POST('/manutenzione/freeture/metrics', function(Application $app, Request $request) {
+    $result = ManutenzioneApiLogic::GenerateFreetureMetrics($request->request);
+    return new Response(json_encode($result), $result->result ? 200 : 400,
+        array('Content-Type' => 'application/json', 'Cache-Control' => 'no-store'));
+});
+
 $app->run();

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../../service/FreeturePrometheusMetrics.php';
 
 /** Webmin metadata in configuration.cfg; commented so Freeture ignores it. */
 class MonthlyAstrometryLogic {
@@ -217,6 +218,7 @@ class MonthlyAstrometryLogic {
             flock($handle, LOCK_UN);
             fclose($handle);
         }
+        FreeturePrometheusMetrics::refreshAfterSave($path);
         return $data;
     }
 }
